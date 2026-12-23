@@ -6,10 +6,10 @@ jobs:
   release:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
-      - run: cmake -S . -B build -A x64 -DDS_CHECKS=ON
-      - run: cmake --build build --config Release --parallel 3
-      - run: .\build\Release\Checks.exe
+      - uses: actions/checkout@v5
+      - run: cmake --preset windows-x64
+      - run: cmake --build --preset release
+      - run: ctest --preset release --verbose
       - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup.iss'
       - name: Verify installation on the temporary Windows runner
         run: |
@@ -20,7 +20,7 @@ jobs:
           if (!(Test-Path "$plugin\Contents\x86_64-win\DS BOY.vst3") -or !(Test-Path $app)) {throw 'Missing installed files'}
           Copy-Item $plugin Output -Recurse
           Copy-Item $app,Sampler.png,NoteLab.png,README.md,VALIDATION.md Output
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: DS-Boy-x64
           path: Output/

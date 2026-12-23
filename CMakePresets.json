@@ -1,0 +1,19 @@
+{
+  "version": 5,
+  "cmakeMinimumRequired": {"major": 3, "minor": 24, "patch": 0},
+  "configurePresets": [{
+    "name": "windows-x64",
+    "displayName": "DS BOY / Visual Studio 2022 x64",
+    "generator": "Visual Studio 17 2022",
+    "architecture": "x64",
+    "binaryDir": "${sourceDir}/build",
+    "cacheVariables": {"DS_CHECKS": "ON"}
+  }],
+  "buildPresets": [{
+    "name": "release", "configurePreset": "windows-x64", "configuration": "Release", "jobs": 3
+  }],
+  "testPresets": [{
+    "name": "release", "configurePreset": "windows-x64", "configuration": "Release",
+    "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error"}
+  }]
+}

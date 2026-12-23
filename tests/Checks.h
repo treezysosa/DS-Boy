@@ -6,11 +6,13 @@
             return 1;                                                                                      \
         }                                                                                                  \
     } while (false)
+#include "Foundation.h"
 int testInstrument() {
     ScopedJuceInitialiser_GUI runtime;
     AudioFormatManager fm;
     fm.registerBasicFormats();
     auto directory = File::getCurrentWorkingDirectory().getChildFile("tests");
+    VERIFY(testFoundation(directory)==0);
     for (String ext : {"wav", "aiff", "flac", "ogg", "mp3"}) {
         std::unique_ptr<AudioFormatReader> r(fm.createReaderFor(directory.getChildFile("tone." + ext)));
         VERIFY(r && r->lengthInSamples >= 8192);

@@ -1,3 +1,4 @@
+#include "Tempo.h"
 struct Note {
     int key;
     double start, length;
@@ -98,26 +99,9 @@ struct Sample {
         for (int i = 1; i + 1 < frames; i++)
             if (flux[i] > .025f && flux[i] > flux[i - 1] && flux[i] >= flux[i + 1])
                 hits.push_back(i * hop);
-        int a = begin / hop, b = end > 0 ? jmin(frames, end / hop) : frames;
-        double maxScore = 0;
-        for (int lag = 30; lag <= 150 && lag * 3 < b - a; lag++) {
-            double total = 0, energy = .00001;
-            for (int i = a + lag; i < b; i++) {
-                double x = flux[i], y = flux[i - lag];
-                total += 2 * x * y;
-                energy += x * x + y * y;
-            }
-            double s = total / energy;
-            if (s > maxScore + .015) {
-                maxScore = s;
-                bpm = 60 * rate / (hop * lag);
-            }
-        }
-        confidence = maxScore;
-        auto count = std::lower_bound(hits.begin(), hits.end(), b * hop) -
-                     std::lower_bound(hits.begin(), hits.end(), a * hop);
-        if (maxScore < .22 || count < 3)
-            bpm = 0;
+        const auto tempo = estimateTempo(flux, hits, rate, hop, begin, end);
+        bpm = tempo.bpm;
+        confidence = tempo.confidence;
         return true;
     }
 };

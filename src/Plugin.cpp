@@ -1,5 +1,6 @@
 #include "Base.h"
 #include "Analysis.h"
+#include "SampleLoader.h"
 #include "Chop.h"
 #include "Controls.h"
 #include "Midi.h"
@@ -7,10 +8,14 @@
 #include "Engine.h"
 #include "State.h"
 
+static_assert(std::atomic<Project *>::is_always_lock_free && std::atomic<float>::is_always_lock_free &&
+              std::atomic<double>::is_always_lock_free && std::atomic<int>::is_always_lock_free);
 struct Processor : AudioProcessor, private Timer {
     AudioProcessorValueTreeState params{*this, nullptr, "DSBoy", layout()};
     std::array<std::atomic<float> *, N> raw{};
     Project model;
+    // The message thread owns and retires immutable snapshots. The single audio
+    // reader pins one pointer, then rechecks publication before dereferencing.
     std::vector<std::unique_ptr<Project>> snapshots;
     std::atomic<Project *> current{}, reading{};
     Engine engine;
@@ -23,6 +28,7 @@ struct Processor : AudioProcessor, private Timer {
     std::atomic<int> sound{1}, audition{-1};
     std::atomic<bool> labLoop{};
     std::atomic<int> generation{};
+    std::shared_ptr<std::atomic<int>> loadProgress;
     int restoredVersion = 0;
     std::atomic<int> learned{1};
     std::atomic<bool> learn{};
@@ -86,6 +92,8 @@ struct Processor : AudioProcessor, private Timer {
         t.setProperty("bank", model.bank, nullptr);
     }
     void timerCallback() override {
+        if (progress >= 0 && loadProgress)
+            progress = loadProgress->load();
         std::function<void()> f;
         ValueTree tree;
         {
@@ -120,25 +128,11 @@ struct Processor : AudioProcessor, private Timer {
     }
     void load(File file, ValueTree state = {}, int begin = 0, int end = 0) {
         int token = ++generation;
+        auto counter = loadProgress = std::make_shared<std::atomic<int>>(0);
         progress = 0;
         status = "Reading " + file.getFileName();
         pool.addJob(new Job([=](ThreadPoolJob *job) {
-                        AudioFormatManager formats;
-                        formats.registerBasicFormats();
-                        std::unique_ptr<AudioFormatReader> reader(formats.createReaderFor(file));
-                        auto sample = std::make_shared<Sample>();
-                        sample->file = file;
-                        bool ok = reader && reader->lengthInSamples > 0 &&
-                                  reader->lengthInSamples <= 60000000 && reader->numChannels <= 2 &&
-                                  reader->numChannels > 0 && reader->sampleRate >= 8000 &&
-                                  reader->sampleRate <= 384000;
-                        if (ok) {
-                            sample->rate = reader->sampleRate;
-                            sample->data.setSize(int(reader->numChannels), int(reader->lengthInSamples));
-                            ok = reader->read(&sample->data, 0, sample->size(), 0, true, true);
-                            if (ok && generation == token)
-                                ok = sample->analyse(job, begin, end, progress, &generation, token);
-                        }
+                        auto sample = loadSample(file, *job, begin, end, *counter, generation, token);
                         ScopedLock l(lock);
                         if (token != generation)
                             return;
@@ -146,7 +140,7 @@ struct Processor : AudioProcessor, private Timer {
                             if (token != generation)
                                 return;
                             progress = -1;
-                            if (!ok) {
+                            if (!sample) {
                                 status = "Missing / unsupported file or over 60M frames. LOAD to locate.";
                                 return;
                             }
@@ -363,6 +357,7 @@ AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new Processor; }
 #include "Theme.h"
 #include "Wave.h"
 #include "Lab.h"
+#include "LabWindow.h"
 #include "Editor.h"
 #if DS_CHECKS
 #include "../tests/Checks.h"
