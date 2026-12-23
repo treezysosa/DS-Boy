@@ -53,3 +53,12 @@ Current phase 2 implemented at d34280a. [Windows Release build](https://github.c
 Baseline 6052070 decodes five formats in chunks and publishes the analyzed sample to both editors. Audit found generic errors, left-only pitch analysis, shared cancellation for export and loading, synchronous collection, and state replacement during reanalysis.
 
 Plan: separate import and export controls, add full-source preview and staged feedback, improve stereo and large-input handling, preserve edits and project references across failure and reanalysis, and verify actual worker completion and replacement in Windows CI.
+
+### Phase 3 result
+
+Current phase 3 implemented at 8d4a67b. [Windows Release run](https://github.com/treezysosa/DS-Boy/actions/runs/51213655870) passed the instrument and VST3 factory tests, silent installation and installed-path verification. The downloaded ZIP matched the GitHub SHA-256. See the [sample guide](docs/SAMPLES.md).
+
+* Added PREVIEW, staged progress, targeted errors, single-file drag filtering, LOCATE and independent sample and WAV cancellation. Decoding, analysis, tempo rescoring and managed copies run in the worker pool. Reanalysis retains ongoing edits. Both editors change to the completed sample together.
+* Verified all five fixture formats through the editor import handler, mono and stereo, right-only pitch analysis, cancellation after decoding, superseded jobs, failed replacement, preview start and stop, byte-identical collection, relinking with cuts and notes, and clearing during loading.
+* Remaining limits include memory-resident audio, unverified near-limit memory pressure, and no live FL Studio or Windows Explorer session. The preferred analysis channel is a heuristic. See VALIDATION.md for test scope.
+* Next is Phase 4. Audit all eight chopping modes, spacing and snap rules, beat placement, manual edits, history and banking against synthetic rhythms.

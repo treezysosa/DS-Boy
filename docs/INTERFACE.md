@@ -4,6 +4,8 @@
 
 Press LOAD or drag a supported file onto the sampler. The header shows analysis progress, then the estimate or a confidence warning. The sample information strip shows the filename, length, rate, channels, slice count and estimated bars. DAW BPM reports the host tempo or the fallback when transport information is unavailable.
 
+Use PREVIEW to audition the complete source. See the [sample guide](SAMPLES.md) for cancellation and recovery.
+
 The waveform has a seconds ruler on the beat grid. Numbered markers divide slices. Orange ticks indicate detected attacks. The aqua area shows the selection and the bright moving line follows playback. At close zoom the display reads the minimum and maximum of the underlying audio in each pixel. At wider views it uses the analyzed peak overview.
 
 | Gesture | Result |

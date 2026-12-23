@@ -41,3 +41,9 @@ ZIP SHA-256 is `38615089623794b9684dc4490602d2393d291c67a7bc12821bb7a95593166983
 [Windows CI](https://github.com/treezysosa/DS-Boy/actions/runs/51212155508) passed the instrument and VST3 factory suites, installer execution and installed path checks. Interface tests rendered at 150% for logical sizes 1080 × 720, 1260 × 850, 1680 × 1050 and 2120 × 1400. The compact and large screenshots use actual MIDI events with synthetic pulses. The control bounds check covers visible direct editor children excluding the resize handle. Live host and monitor transitions remain untested.
 
 ZIP SHA-256 is `3adf011027b03e9c3cd2f6cfe220bc97766d8845fbccaf5f90eed5b86534d31f`.
+
+## Phase 3 build 8d4a67b
+
+[Windows CI](https://github.com/treezysosa/DS-Boy/actions/runs/51213655870) passed both suites and the installer check. tests/Samples.h exercises the editor drop handler with WAV, AIFF, Ogg Vorbis, FLAC and MP3 fixtures and waits for background jobs before applying results. The generated 64-second stereo WAV contains 3,072,000 frames at 48 kHz with a silent left channel. The test checks a pitch of A4, stereo preview isolation, cancellation, replacement, failed imports, managed copy integrity and missing-file relinking. The 60,000,000-frame threshold is a metadata test. The export cancellation isolation test simulates an active render flag. Native file dialogs, actual Explorer drag-and-drop, full memory pressure and FL Studio remain unverified.
+
+ZIP SHA-256 is `97d8fb0a904f8c00e44eb6d569ce53c2f1e2bade43a9d428afd80f5acc38bf69`. For the current sample instructions use the repository guide, which was written after the build.
