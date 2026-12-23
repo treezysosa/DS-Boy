@@ -107,3 +107,11 @@ These tests do not establish glitch-free operation under host load. Verify Windo
 tests/NoteLab.h checks a four-note sequence with a dominant second harmonic at 44.1, 48 and 96 kHz. Checks include FFT display energy, pitch, timing, duration, confidence, velocity, group movement, copy and paste, quantization, undo and redo, six pattern choices and three export scopes. A reopened type 0 MIDI file retained the selected triad, note lengths, 960 PPQ, 120 BPM and 3/4 meter. A simulated 140 BPM host against 100 BPM source material exercised A4 pitch stability, phrase wrap, mute and stop.
 
 The test inputs are generated monophonic signals. Performance on recordings, native mouse interaction, DAW MIDI import and drag acceptance remain unverified.
+
+## Phase 12 build 5feb969
+
+[Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51352784558) passed 2/2 CTest targets, VST3 module loading and installation verification. Extracted the [package](https://github.com/treezysosa/DS-Boy/actions/runs/51352784558/artifacts/17670472908) and verified SHA-256 `2bf404cb3641dc83ea945ce198423d8b9220e9516d2d700c2598fb6a2a65858b`.
+
+tests/Workspaces.h exercised native windows for two processors, independent resize, hiding and reopening, sampler editor destruction and recreation, undo and redo, docking and floating, serialized placement, sample replacement and peer cleanup. Synthetic work areas covered negative coordinates and unavailable displays. A 150% component snapshot verified scaled dimensions. Reviewed the [docked screenshot](docs/Docked.png).
+
+An actual multi-monitor DPI transition and FL Studio wrapper behavior still need [manual checks](docs/WINDOWS.md). The standalone app exits when its main application window closes.

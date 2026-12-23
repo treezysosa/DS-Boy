@@ -19,7 +19,7 @@ See the [performance guide](PERFORMANCE.md) for note numbers, one-shot, gate and
 
 **Save project preset** writes a .dsboy file. The suggested folder is Documents/DS BOY/Presets. Files there appear directly in PRESETS each time you open it. Select a user entry for Load, Rename or move, or Move to Recycle Bin. Renaming requires an unused destination. Recycling requires a second confirmation and leaves collected samples alone. Use **Browse or manage preset** for files in other folders.
 
-A project preset contains sound and performance parameters, controller assignments, a sample path, slice markers and bank, detected and working tempo, first beat, chopping settings, edited notes, Note Lab settings and sampler size. The DAW project uses the same state format. The audition position, undo stacks, temporary variation alternatives and held keys are session-only. Skin preferences and independent monitor placement belong to later phases.
+A project preset contains sound and performance parameters, controller assignments, a sample path, slice markers and bank, detected and working tempo, first beat, chopping settings, edited notes, Note Lab settings and sampler size. The DAW project uses the same state format. The audition position, undo stacks, temporary variation alternatives and held keys are session-only. Floating Note Lab placement and docking mode are also stored. The host controls sampler placement. Skin preferences are planned for Phase 13.
 
 ## Protect the audio
 

@@ -21,7 +21,7 @@ The Windows installer is defined in setup.iss. The CI workflow installs into the
 
 ## Thread boundaries
 
-* Each processor owns its parameters, model, queue, engine and worker pool. The sampler and Note Lab share the processor. The main editor currently owns the Lab window.
+* Each processor owns its parameters, model, queue, engine and worker pool. The sampler and Note Lab share the processor. The processor retains one LabWorkspace. The host manages the sampler editor.
 * Worker jobs decode into private storage in chunks. A generation number invalidates earlier loads. Each job has a separate progress counter. Completion passes through a protected mailbox to the message-thread timer. Replacement, progress and error handling do not require disk operations in processBlock.
 * Collection and tempo rescoring use the same per-request generation guard as decoding. The collector copies to a temporary file before switching the saved path. A separate cancellation flag belongs to the offline WAV renderer.
 * The message thread publishes a sorted immutable project. The single audio reader pins and rechecks the published pointer. The publisher retains the pinned snapshot and reclaims old snapshots away from the callback. This protocol assumes one processBlock call at a time per instance.
@@ -56,3 +56,9 @@ The worker owns temporary files until the WAV writer flushes and closes. Batch s
 Analysis.h computes the FFT, captures peak energy across each musical bin range and passes gated frames to Pitch.h on the sample job. The pitch detector uses averaged decimation, a cumulative mean normalized difference function, parabolic period refinement and a spectral harmonic consistency check. Twenty-millisecond observations merge into editable note candidates. The original candidates belong to the shared sample. Project notes remain separately editable.
 
 Patterns.h generates bounded phrases relative to a tonic. LabTools.h holds selection editing and MIDI export choices. An audition snapshot carries the selected events and time bounds without replacing the saved roll. The audio thread advances its score cursor in sample time and its 32 fixed oscillator ages in output seconds. This keeps the note frequency stable when SYNC changes the playback rate.
+
+## Phase 12 window ownership
+
+LabWorkspace is a processor-owned component created on demand. It owns one Lab editor. The DocumentWindow borrows the workspace via setContentNonOwned, and the embedded mode parents it to a weakly tracked sampler editor. Detachment removes the old parent before installing a new one. Host editor destruction leaves the floating window alive and disables docking until a new editor attaches. Hiding the workspace stops its redraw timers. Processor teardown releases the native peer and its listeners before destroying the underlying state.
+
+LabPlacement uses JUCE logical display work areas, including negative monitor coordinates. The sampler stores width and height only. Note Lab stores its own floating rectangle and docking preference. The host retains control of the top-level VST3 editor position. The audio callback has no window responsibilities.

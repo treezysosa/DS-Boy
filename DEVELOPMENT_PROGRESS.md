@@ -168,3 +168,9 @@ Commit 732c41b adds normalized difference pitch estimation, confidence filtering
 Baseline fac3e1d owns Note Lab inside the sampler editor. Closing the sampler destroys the floating view, placement is lost and there is no docked fallback. Both already use one processor and shared sample.
 
 Plan to move the workspace lifetime to the processor, reparent one Lab between a native window and an embedded view, remember bounds in logical pixels, recover unavailable displays, and exercise editing, host editor recreation, isolation and cleanup on Windows.
+
+### Phase 12 result
+
+Commit 5feb969 retains a shared Note Lab through sampler editor recreation, adds docking and floating, saves logical window bounds and handles unavailable displays. The header shows the shared file, waveform and tempos. The sampler follows Note Lab playback. See the [window guide](docs/WINDOWS.md).
+
+[Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51352784558) passed both CTest targets and installation verification. Verified the archive checksum and reviewed the docked view. Main editor placement is host-controlled. Physical mixed-DPI monitor changes and FL Studio wrapper behavior remain untested. Next is Phase 13 color skins.
