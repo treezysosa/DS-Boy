@@ -17,6 +17,7 @@
 #include "Playback.h"
 #include "WaveExport.h"
 #include "NoteLab.h"
+#include "Workspaces.h"
 int testInstrument() {
     ScopedJuceInitialiser_GUI runtime;
     AudioFormatManager fm;
@@ -34,6 +35,7 @@ int testInstrument() {
     VERIFY(checkVariations() == 0);
     VERIFY(checkWaveExport(fm) == 0);
     VERIFY(checkLab() == 0);
+    VERIFY(checkWorkspaces(directory) == 0);
     for (String ext : {"wav", "aiff", "flac", "ogg", "mp3"}) {
         std::unique_ptr<AudioFormatReader> r(fm.createReaderFor(directory.getChildFile("tone." + ext)));
         VERIFY(r && r->lengthInSamples >= 8192);
@@ -100,6 +102,10 @@ int testInstrument() {
     VERIFY(capture(*editor, "Sampler"));
     Lab lab(proc);
     VERIFY(capture(lab, "NoteLab"));
+    auto &hostEditor = static_cast<Editor &>(*editor);
+    hostEditor.showLab(true);
+    VERIFY(capture(*proc.workspace, "Docked"));
+    proc.workspace->close();
     int white = 0, black = 0;
     for (int k = 60; k < 96; k++) {
         if (mapping(k) > 0) {

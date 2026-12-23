@@ -219,8 +219,8 @@ struct Wave : Component {
                   "BPM RANGE   " + String((regionEnd - regionFirst) / s.rate, 2) + "s", Colours::orange,
                   12);
         }
-        if (p.previewing || p.soundingKey.load() >= 0) {
-            int play = x(p.head * s.size());
+        if (p.playing || p.previewing || p.soundingKey.load() >= 0) {
+            int play = x(p.playing ? int(p.labTime.load() * s.rate) : int(p.head * s.size()));
             g.setColour(paper);
             g.fillRect(play, 0, 2, h);
             g.fillRect(play - 3, 0, 8, 5);

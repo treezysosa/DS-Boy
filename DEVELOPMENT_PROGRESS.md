@@ -162,3 +162,9 @@ Plan to improve monophonic detection, separate audition clocks, implement phrase
 Commit 732c41b adds normalized difference pitch estimation, confidence filtering, FFT band display, group editing, six generation choices, selected phrase loops, independent oscillator timing and three MIDI export choices. See the [Note Lab guide](docs/NOTE_LAB.md).
 
 [Windows Release](https://github.com/treezysosa/DS-Boy/actions/runs/51350755961) passed 2/2 CTest targets, VST3 loading and the installer check. Reviewed the Windows Note Lab snapshot and verified the archive digest. Quick Grab remains monophonic. Real recordings, FL Studio MIDI import and external drag require manual checks. Next is Phase 12 independent connected windows.
+
+## Phase 12 / Connected windows
+
+Baseline fac3e1d owns Note Lab inside the sampler editor. Closing the sampler destroys the floating view, placement is lost and there is no docked fallback. Both already use one processor and shared sample.
+
+Plan to move the workspace lifetime to the processor, reparent one Lab between a native window and an embedded view, remember bounds in logical pixels, recover unavailable displays, and exercise editing, host editor recreation, isolation and cleanup on Windows.

@@ -14,6 +14,18 @@ struct Lab : Component, Surface, private Timer {
     }
 #include "LabTools.h"
     Sample *last = nullptr;
+    std::weak_ptr<Sample> lastSource;
+    void active(bool show) {
+        if (show) {
+            timerCallback();
+            startTimerHz(24);
+        } else {
+            stopTimer();
+            if (drag >= 0 && lastSource.lock() == p.model.sample && p.model.sample)
+                p.publish();
+            drag = -1;
+        }
+    }
     int version = -1;
     void recall() {
         version = p.restoredVersion;
@@ -80,7 +92,8 @@ struct Lab : Component, Surface, private Timer {
     void timerCallback() override {
         if (version != p.restoredVersion)
             recall();
-        if (last != p.model.sample.get()) {
+        if (last != p.model.sample.get() || lastSource.lock() != p.model.sample) {
+            lastSource = p.model.sample;
             last = p.model.sample.get();
             display = {};
             cue = -1;

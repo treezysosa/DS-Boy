@@ -12,10 +12,13 @@
 
 static_assert(std::atomic<Project *>::is_always_lock_free && std::atomic<float>::is_always_lock_free &&
               std::atomic<double>::is_always_lock_free && std::atomic<int>::is_always_lock_free);
+struct LabWorkspace;
 struct Processor : AudioProcessor, private Timer {
     AudioProcessorValueTreeState params{*this, nullptr, "DSBoy", layout()};
     std::array<std::atomic<float> *, N> raw{};
     Project model;
+    std::shared_ptr<LabWorkspace> workspace;
+    void releaseWorkspace();
     Variations variations;
     // The message thread owns and retires immutable snapshots. The single audio
     // reader pins one pointer, then rechecks publication before dereferencing.
@@ -58,6 +61,7 @@ struct Processor : AudioProcessor, private Timer {
     }
     ~Processor() override {
         stopTimer();
+        releaseWorkspace();
         cancel = true;
         pool.removeAllJobs(true, -1);
     }

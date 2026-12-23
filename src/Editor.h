@@ -166,7 +166,12 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                 jlimit(720, 1400, int(tree.getProperty("height", 850))));
     }
     Wave wave;
-    std::unique_ptr<LabWindow> lab;
+    void showLab(bool docked, bool centre = false) {
+        if (!p.workspace)
+            p.workspace = std::make_shared<LabWorkspace>(p);
+        p.workspace->attach(*this);
+        p.workspace->open(docked, centre);
+    }
     OwnedArray<TextButton> buttons;
     OwnedArray<Slider> dials;
     OwnedArray<AudioProcessorValueTreeState::SliderAttachment> attachments;
@@ -285,12 +290,16 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                 storeUI();
             };
         buttons[11]->addMouseListener(this, false);
+        if (p.workspace)
+            p.workspace->attach(*this);
         startTimerHz(25);
     }
     ~Editor() override {
         if (key >= 0)
             p.send({key, 0});
-        lab.reset();
+        stopTimer();
+        if (p.workspace)
+            p.workspace->release(*this);
         setLookAndFeel(nullptr);
     }
     void timerCallback() override {
@@ -311,6 +320,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         }
         for (int id : {1, 2, 3, 9, 11, 22, 23})
             buttons[id]->setEnabled(s != nullptr);
+        buttons[10]->setToggleState(p.workspace && p.workspace->isVisible(), dontSendNotification);
         buttons[14]->setEnabled(!wave.undo.empty());
         buttons[15]->setEnabled(!wave.redo.empty());
         buttons[16]->setEnabled(p.model.bank > 0);
@@ -365,7 +375,9 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                              tail ? "Disable tail" : "Render 6s tail",
                              channels == 2 ? "Export mono" : "Export stereo",
                              "Collect sample into Documents",
-                             "MIDI Learn / mappings"};
+                             "MIDI Learn / mappings",
+                             "Note Lab / dock inside sampler",
+                             "Note Lab / centre floating window"};
         menu(this, items, [this](int n) {
             if (n <= 4) {
                 wave.snap = n == 4 ? 1 : n;
@@ -395,7 +407,9 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                 tail = !tail;
             else if (n == 28)
                 channels = 3 - channels;
-            else if (n == 30) {
+            else if (n == 31 || n == 32) {
+                showLab(n == 31, n == 32);
+            } else if (n == 30) {
                 controllerMenu();
             } else if (n == 29 && p.model.sample) {
                 p.collect();
@@ -480,12 +494,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             wave.edit = !wave.edit;
             buttons[i]->setToggleState(wave.edit, dontSendNotification);
         }
-        if (i == 10) {
-            if (!lab)
-                lab = std::make_unique<LabWindow>(p);
-            lab->setVisible(true);
-            lab->toFront(true);
-        }
+        if (i == 10)
+            showLab(bool(p.params.state.getProperty("labDocked", false)));
         if (i == 11)
             exportAudio();
         if (i == 12)
@@ -525,6 +535,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
     }
     static constexpr int starts[] = {0, 5, 10, 15, 19, 24, 28, 33};
     void resized() override {
+        if (p.workspace && p.workspace->host.getComponent() == this)
+            p.workspace->fitEditor();
         if (version >= 0) {
             p.params.state.setProperty("width", getWidth(), nullptr);
             p.params.state.setProperty("height", getHeight(), nullptr);
