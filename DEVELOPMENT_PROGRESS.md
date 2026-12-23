@@ -84,3 +84,9 @@ Phase 4 implemented at 26ca6fa. [Windows Release run](https://github.com/treezys
 Baseline 4df119d estimates tempo in whole 10 ms lag steps without phase or meter tracking. Tap tempo uses one interval and requires reopening a menu for each tap. Region analysis is restricted to one slice.
 
 Plan: score periodic attacks and refine the beat period at sample resolution, reject weak evidence, suggest first beat and meter, add a multi-tap control and arbitrary analysis range, retain user overrides, align effects and Note Lab to the working grid, and verify synthetic signals plus the Windows build.
+
+### Phase 5 result
+
+Implemented in 2bfce54. The detector now fits a constant beat grid, reports confidence and suggests a meter when accents support one. Added range analysis, tap averaging, tempo alternatives, first beat adjustments and bar fitting. See the [tempo guide](docs/TEMPO.md).
+
+[Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51216947427) passed both CTest targets and the installer check. Verified the downloaded archive checksum and reviewed the compact screenshot. FL Studio playback and real music remain untested. Tempo drift requires manual range selection. Next is Phase 6 keyboard and performance effect verification.

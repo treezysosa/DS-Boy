@@ -18,7 +18,7 @@ Run on Windows 10 and 11 with an x64 Intel and AMD PC. Record the Windows build,
 
 ## Preview boundaries
 
-* The working grid assumes a fixed tempo. Confidence is an autocorrelation score, not a calibrated probability. The meter is manually chosen. Beat mode follows nearby attacks around a fixed grid. It does not track cumulative tempo drift.
+* The working grid assumes a fixed tempo. Confidence combines onset correlation with grid coverage and beat matches. It is not a calibrated probability. The user chooses the meter with optional accent-based suggestions. Beat mode follows nearby attacks around a fixed grid. It does not track cumulative tempo drift.
 * CLEAN is a granular prototype. Extreme ratios, interleaved effects, short loops and abrupt changes can cause artifacts. Timing, click suppression, CPU headroom and sound quality still need profiling and listening tests.
 * Quick Grab estimates one pitch at a time. It can miss short notes and confuse harmonics. Piano audition uses generated partials. Selected groups support copy, paste, velocity and deletion. Drag edits affect one note. Playback uses the sample duration.
 * The sample is memory-resident. Project restoration is asynchronous, so immediate offline bounce before loading completes can miss notes. Sample collection copies the file on demand and is not a portable embedded project. User presets use native file management.
@@ -53,3 +53,9 @@ ZIP SHA-256 is `97d8fb0a904f8c00e44eb6d569ce53c2f1e2bade43a9d428afd80f5acc38bf69
 [Windows CI](https://github.com/treezysosa/DS-Boy/actions/runs/51215270712) passed both CTest suites and installation. tests/Chopping.h uses synthesized stereo pulses including an off-grid right-channel attack at 44.1, 48 and 96 kHz. It checks all eight modes, two meters, five divisions, triplets, phase offset, quantization, short tails and rejected spacing. The 48 kHz case also exercises editor actions for marker insert, move, erase, reset, history, stored options, encoded cuts and MIDI 60 on bank 2. Tests invoke editor methods rather than driving native mouse input. Smart Chop accuracy on representative recordings and host workflow remain unverified.
 
 ZIP SHA-256 is `894028c5b5a7ee1af2a5cf7d71c5446b7805cf14723db7431076ea9c1856780c`. Use the repository chopping guide for the latest instructions.
+
+## Phase 5 build 2bfce54
+
+[Windows Release run](https://github.com/treezysosa/DS-Boy/actions/runs/51216947427) passed both tests including the VST3 module check and subsequently verified installation. [Download archive](https://github.com/treezysosa/DS-Boy/actions/runs/51216947427/artifacts/17613607896) verified against GitHub SHA-256 `47d6eec416f27b5846a5c3146539936fb361627a386de5a41f0bf37abc262c29`.
+
+Generated pulse tests covered eight tempos from 45 to 180 BPM at 44.1, 48 and 96 kHz. Checks included uncertain inputs, mixed-tempo region selection, beat alignment, meter, tapping and manual corrections. A simulated 140 BPM host with a 100 BPM sample exercised sync. Listening tests on music and FL Studio validation remain open.

@@ -2,7 +2,7 @@
 
 ## Load and inspect
 
-Press LOAD or drag a supported file onto the sampler. The header shows analysis progress, then the estimate or a confidence warning. The sample information strip shows the filename, length, rate, channels, slice count and estimated bars. DAW BPM reports the host tempo or the fallback when transport information is unavailable.
+Press LOAD or drag a supported file onto the sampler. The header shows analysis progress, then the estimate or a confidence warning. The sample information strip shows the filename, length, rate, channels, slice count and estimated bars. DAW BPM reports host tempo. FALLBACK indicates the manual value when the host does not supply a valid tempo. See [tempo and beat alignment](TEMPO.md).
 
 Use PREVIEW to audition the complete source. See the [sample guide](SAMPLES.md) for cancellation and recovery.
 
@@ -10,6 +10,7 @@ The waveform has a seconds ruler on the beat grid. Numbered markers divide slice
 
 | Gesture | Result |
 | --- | --- |
+| Alt-drag | Mark an analysis range for FIND BPM |
 | Click the waveform | Select and audition a slice |
 | Mouse wheel | Zoom at the pointer |
 | Shift and wheel | Pan through the sample |

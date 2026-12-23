@@ -2,9 +2,9 @@
 
 A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
 
-[Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51215270712/artifacts/17613372658) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51215270712)
+[Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51216947427/artifacts/17613607896) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51216947427)
 
-[Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
+[Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
 
 ![Sampler with a generated pulse sequence](docs/Sampler.png)
 
@@ -21,7 +21,7 @@ Open [Windows Actions](https://github.com/treezysosa/DS-Boy/actions/workflows/wi
 ## First loop
 
 1. Press **LOAD** or drop a mono or stereo WAV, AIFF, FLAC, Ogg Vorbis or MP3. Decoding and analysis run in the background. The limit is 60 million frames. Keep the original file available.
-2. Check the estimate against the sample. **SAMPLE BPM** is the working grid tempo. The initial manual default is 120. Low-confidence results do not set the grid. Use **BPM OPTIONS** for half, double, tap, first-beat alignment or analysis of the selected slice. **FIND BPM** uses the onset information cached in memory. Reanalysis preserves the working grid, so accept a new estimate explicitly.
+2. Check the estimate against the sample. **SAMPLE BPM** is the working grid tempo. **TAP** sets it by ear. Alt-drag a range and press **FIND BPM** to analyze just that passage. **BPM OPTIONS** offers numeric half, normal and double tempos, first-beat alignment and fitting to a bar count. Reanalysis keeps the existing grid until you accept a correction. See the [tempo guide](docs/TEMPO.md).
 3. Choose a method and press **AUTO CHOP**. **CHOP SETUP** controls sensitivity, spacing, quantization, snap and custom duration. Use Beat to follow nearby attacks or BPM for strict divisions. See the [chopping guide](docs/CHOPPING.md) for all eight methods.
 4. Click the waveform to audition. With **EDIT** enabled, Shift-click adds a boundary, dragging moves one and right-click removes it. Wheel zooms and Shift-wheel pans. Orange ticks indicate attacks. Edits use frame indices and leave the audio unchanged.
 5. Play the white keys from MIDI 60 (FL Studio C5). **BANK** moves in sets of 21 slices. With **FULL** enabled all MIDI pitches play the full sample chromatically, rooted at 60. Black-key effects are disabled in FULL.
