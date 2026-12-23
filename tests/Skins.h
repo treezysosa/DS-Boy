@@ -21,7 +21,8 @@ int checkSkins(Processor &p, Editor &editor, Lab &lab) {
     auto folder = File::getCurrentWorkingDirectory().getChildFile("Skins");
     VERIFY(folder.createDirectory().wasOk());
     Image gallery(Image::RGB, 1280, 2350, true);
-    Graphics sheet(gallery);
+    auto canvas = std::make_unique<Graphics>(gallery);
+    auto &sheet = *canvas;
     sheet.fillAll(ink);
     auto &manager = p.theme;
     TemporaryFile prefs(".xml");
@@ -61,6 +62,11 @@ int checkSkins(Processor &p, Editor &editor, Lab &lab) {
         for (int c = 0; c < 2; ++c)
             for (int n = 0; n < 256; ++n)
                 VERIFY(a.getSample(c, n) == b.getSample(c, n));
+    }
+    canvas.reset();
+    for (int i = 0; i < 10; ++i) {
+        int x = (i % 2) * 640, y = (i / 2) * 470;
+        VERIFY(gallery.getPixelAt(x + 320, y + 200) != gallery.getPixelAt(x, y));
     }
     p.getStateInformation(after);
     VERIFY(before == after && write(gallery, "Skins"));
