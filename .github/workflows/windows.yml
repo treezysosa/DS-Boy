@@ -1,0 +1,19 @@
+name: Windows
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -A x64
+      - run: cmake --build build --config Release --parallel 3
+      - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DS-Boy-x64
+          path: |
+            build/DSBoy_artefacts/Release/VST3
+            build/DSBoy_artefacts/Release/Standalone/*.exe
+            Output/*.exe
