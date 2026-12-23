@@ -156,3 +156,9 @@ The [Windows Release build](https://github.com/treezysosa/DS-Boy/actions/runs/51
 Baseline 3f433fd includes a shared FFT view, basic pitch extraction, note editing, a major triad shortcut and MIDI output. SYNC transposes audition notes, selection loops use the full file, pitch detection follows strong harmonics, and edits can exceed the visible timeline.
 
 Plan to improve monophonic detection, separate audition clocks, implement phrase loops and group edits, add scale-based generation and MIDI export choices, then test generated signals, project edits, audition and exported tracks in Windows Release.
+
+### Phase 11 result
+
+Commit 732c41b adds normalized difference pitch estimation, confidence filtering, FFT band display, group editing, six generation choices, selected phrase loops, independent oscillator timing and three MIDI export choices. See the [Note Lab guide](docs/NOTE_LAB.md).
+
+[Windows Release](https://github.com/treezysosa/DS-Boy/actions/runs/51350755961) passed 2/2 CTest targets, VST3 loading and the installer check. Reviewed the Windows Note Lab snapshot and verified the archive digest. Quick Grab remains monophonic. Real recordings, FL Studio MIDI import and external drag require manual checks. Next is Phase 12 independent connected windows.

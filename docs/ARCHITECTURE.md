@@ -50,3 +50,9 @@ Schema 2 stores mappings by parameter ID in a Controllers child and retains the 
 WaveExport snapshots an immutable source reference plus copied project and control data. A processor-owned worker uses a separate Engine, resetting the delay history, noise generator and voices between passes and slices. Normalization progress advances across both passes and across files with equal weight per slice. Original-rate audio is read directly. Rate conversion for original audio uses a 64-tap windowed sinc. Processed output runs the live DSP at the destination sample rate.
 
 The worker owns temporary files until the WAV writer flushes and closes. Batch staging uses a unique sibling directory and a final directory move. Individual files and batch directories have distinct success states. The UI owns the destination path and initiates Windows file drag. The audio callback performs no file I/O.
+
+## Phase 11 Note Lab
+
+Analysis.h computes the FFT, captures peak energy across each musical bin range and passes gated frames to Pitch.h on the sample job. The pitch detector uses averaged decimation, a cumulative mean normalized difference function, parabolic period refinement and a spectral harmonic consistency check. Twenty-millisecond observations merge into editable note candidates. The original candidates belong to the shared sample. Project notes remain separately editable.
+
+Patterns.h generates bounded phrases relative to a tonic. LabTools.h holds selection editing and MIDI export choices. An audition snapshot carries the selected events and time bounds without replacing the saved roll. The audio thread advances its score cursor in sample time and its 32 fixed oscillator ages in output seconds. This keeps the note frequency stable when SYNC changes the playback rate.

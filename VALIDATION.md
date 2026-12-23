@@ -99,3 +99,11 @@ The suite injects MIDI through JUCE. It does not operate physical devices, the W
 tests/WaveExport.h reopens generated mono and stereo files at 44.1, 48 and 96 kHz in 16-bit PCM, 24-bit PCM and 32-bit float. It checks headers, lengths, channel levels, processed slice gain and pan, normalization, throw and roll tails, invalid destinations, cancellation, batch ordering, folder collision cleanup and variation snapshot isolation. The live processor also receives a note during the background export test.
 
 These tests do not establish glitch-free operation under host load. Verify Windows file dialogs, drag acceptance, tempo alignment and FL Studio Playlist playback manually using the [export guide](docs/EXPORT.md).
+
+## Phase 11 build 732c41b
+
+[Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51350755961) passed both CTest targets and installation verification. Extracted the [archive](https://github.com/treezysosa/DS-Boy/actions/runs/51350755961/artifacts/17669218766) and verified SHA-256 `8b60fa4e396a70320cbd33d2855ed27a3cd0b56b23b24a632415e508d72a80c8`. Reviewed the [Note Lab screenshot](docs/NoteLab.png).
+
+tests/NoteLab.h checks a four-note sequence with a dominant second harmonic at 44.1, 48 and 96 kHz. Checks include FFT display energy, pitch, timing, duration, confidence, velocity, group movement, copy and paste, quantization, undo and redo, six pattern choices and three export scopes. A reopened type 0 MIDI file retained the selected triad, note lengths, 960 PPQ, 120 BPM and 3/4 meter. A simulated 140 BPM host against 100 BPM source material exercised A4 pitch stability, phrase wrap, mute and stop.
+
+The test inputs are generated monophonic signals. Performance on recordings, native mouse interaction, DAW MIDI import and drag acceptance remain unverified.

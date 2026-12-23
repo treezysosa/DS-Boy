@@ -2,9 +2,9 @@
 
 A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
 
-[Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51348937633/artifacts/17669980857) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51348937633)
+[Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51350755961/artifacts/17669218766) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51350755961)
 
-[WAV export](docs/EXPORT.md) · [MIDI and presets](docs/PROJECTS.md) · [Playback and variations](docs/PLAYBACK.md) · [Sound design](docs/SOUND_DESIGN.md) · [Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
+[Note Lab](docs/NOTE_LAB.md) · [WAV export](docs/EXPORT.md) · [MIDI and presets](docs/PROJECTS.md) · [Playback and variations](docs/PLAYBACK.md) · [Sound design](docs/SOUND_DESIGN.md) · [Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
 
 ![Sampler with a generated pulse sequence](docs/Sampler.png)
 
@@ -49,9 +49,9 @@ Double-click knobs to reset. Filter Type values LP, HP and BP select low-pass, h
 
 ![Note Lab with eight A4 events](docs/NoteLab.png)
 
-Open **NOTE LAB** to work on the same sample in a separate resizable window. The upper panel shows FFT energy on a musical scale. Click an event to add a note, or click and drag in the lower roll. Drag the right edge to change length. Shift-click selects multiple notes, Shift-wheel adjusts selected velocities and right-click deletes. Wheel scrolls horizontally. Zoom, octave and range adjust the view.
+Open **NOTE LAB** to inspect the current sample. Click the sonogram to place a note or choose a confidence threshold and press QUICK GRAB for a monophonic estimate. Shift-click to select a phrase, drag it to transpose or move it and use PLAY and LOOP to audition it.
 
-**QUICK GRAB** replaces the roll with monophonic estimates. Orange notes indicate less reliable matches. Undo restores the previous roll. For best results use one clear pitched source. **CHORD** adds major thirds and fifths to a selected root. Quantize rounds starts to sixteenths. Paste shifts copied notes by a beat. PLAY auditions selected notes from the first selection, or the full roll from the left edge when nothing is selected. Select piano-like synthesis, synth or mute. MIDI saves a standard type 0 file with tempo and 960 ticks per quarter.
+CREATE builds chords, a progression, a melody or a bassline from a seed note. MIDI exports the edited roll, a selection starting at beat one or the detector results. See the [Note Lab guide](docs/NOTE_LAB.md) for editing gestures, timing and limitations.
 
 ## Export
 
