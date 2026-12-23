@@ -11,3 +11,5 @@ This is the engineering inventory for the Windows preview. Resolve the licensing
 | Git, CMake and Inno Setup 6 | Build tools. Review [Inno Setup terms](https://jrsoftware.org/files/is/license.txt) for the installer toolchain. |
 
 The test fixtures are generated 440 Hz tones. Analysis tests synthesize repeated pulses in memory. The piano-like audition voice is synthesized. UI components are drawn with JUCE using system fonts. No commercial sample packs, console graphics, external audio services or model weights are required.
+
+The installer includes the pinned JUCE and VST3 licence files under Notices. ASIO is disabled by default. The optional build consumes headers from a separately licensed local Steinberg SDK. The CI runner downloads Tracktion pluginval v1.0.4 for validation, verifies the Windows ZIP by SHA-256 and excludes the tool from the installer.

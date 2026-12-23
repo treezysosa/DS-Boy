@@ -355,6 +355,23 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             p.status = "Drop one supported audio file";
     }
     void open(File f) { p.load(f, p.missing.isEmpty() ? ValueTree() : p.params.copyState()); }
+    void fallbackMenu() {
+        const int current = roundToInt(p.values()[42]);
+        PopupMenu tempos;
+        for (int low = 30; low <= 300; low += 20) {
+            PopupMenu range;
+            const int high = jmin(300, low + 19);
+            for (int bpm = low; bpm <= high; ++bpm)
+                range.addItem(bpm, String(bpm) + " BPM", true, bpm == current);
+            tempos.addSubMenu(String(low) + " - " + String(high), range, true, Image{},
+                              low <= current && current <= high);
+        }
+        tempos.showMenuAsync(PopupMenu::Options().withTargetComponent(this),
+                             [safe = Component::SafePointer<Editor>(this)](int bpm) {
+                                 if (safe && bpm >= 30 && bpm <= 300)
+                                     safe->p.set(42, float(bpm));
+                             });
+    }
     void settings() {
         StringArray items = {"Snap / free",
                              "Snap / beat",
@@ -388,7 +405,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                              "MIDI Learn / mappings",
                              "Note Lab / dock inside sampler",
                              "Note Lab / centre floating window",
-                             "Color skins"};
+                             "Color skins",
+                             "Set fallback BPM"};
         menu(this, items, [this](int n) {
             if (n <= 4) {
                 wave.snap = n == 4 ? 1 : n;
@@ -418,7 +436,10 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                 tail = !tail;
             else if (n == 28)
                 channels = 3 - channels;
-            else if (n == 33) {
+            else if (n == 34) {
+                fallbackMenu();
+                return;
+            } else if (n == 33) {
                 picker.open();
                 return;
             } else if (n == 31 || n == 32) {

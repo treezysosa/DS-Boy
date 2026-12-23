@@ -45,3 +45,13 @@ if(DS_CHECKS)
     add_test(NAME vst3_factory COMMAND FactoryCheck "$<TARGET_FILE:DSBoy_VST3>")
     set_tests_properties(instrument vst3_factory PROPERTIES TIMEOUT 120)
 endif()
+
+# Optional local SDK. Never download or redistribute ASIO headers from CI.
+set(DS_ASIO_COMMON "" CACHE PATH "Licensed Steinberg ASIO SDK common directory")
+if(DS_ASIO_COMMON)
+    if(NOT EXISTS "${DS_ASIO_COMMON}/iasiodrv.h")
+        message(FATAL_ERROR "DS_ASIO_COMMON must contain iasiodrv.h")
+    endif()
+    target_include_directories(DSBoy PRIVATE "${DS_ASIO_COMMON}")
+    target_compile_definitions(DSBoy PUBLIC JUCE_ASIO=1)
+endif()

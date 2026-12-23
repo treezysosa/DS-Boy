@@ -2,7 +2,7 @@
 
 A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
 
-[Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51355899281/artifacts/17673260521) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51355899281)
+[Windows builds and downloads](https://github.com/treezysosa/DS-Boy/actions/workflows/windows.yml)
 
 [Ten color skins](docs/SKINS.md) · [Window guide](docs/WINDOWS.md) · [Note Lab](docs/NOTE_LAB.md) · [WAV export](docs/EXPORT.md) · [MIDI and presets](docs/PROJECTS.md) · [Playback and variations](docs/PLAYBACK.md) · [Sound design](docs/SOUND_DESIGN.md) · [Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
 
@@ -11,6 +11,8 @@ A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1 is an engine
 Click the skin name next to DS BOY to preview ten color palettes across both windows. Enable **Random Color on Startup** for a different palette when a new instance opens. [View all skins](docs/Skins.png).
 
 ## Download and install
+
+[Windows setup, device selection and troubleshooting](docs/INSTALL.md)
 
 Open [Windows Actions](https://github.com/treezysosa/DS-Boy/actions/workflows/windows.yml), select the latest successful tested build, and download **DS-Boy-x64** under Artifacts. GitHub may require sign-in. Extract the ZIP before launching anything.
 

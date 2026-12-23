@@ -4,7 +4,7 @@
 
 * **Estimate** shows the detector result and a confidence score. BPM OPTIONS keeps the latest result available if another status message appears. REGION indicates that the result is for a slice or range.
 * **SAMPLE BPM** is the working tempo used by the instrument. Type a value between 15 and 600 BPM or use the stepper for 0.1 BPM corrections. A new import uses a reliable estimate automatically. Otherwise the default working grid is 120 BPM. A restored project uses its saved tempo.
-* **DAW BPM** is the tempo supplied by the host. **FALLBACK** appears when no valid host tempo is available. In standalone mode set SAMPLE BPM, choose Settings → Standalone tempo = sample BPM, then set SAMPLE BPM back to the original sample tempo if needed. Fallback supports whole BPM values from 30 to 300.
+* **DAW BPM** is the tempo supplied by the host. **FALLBACK** appears when no valid host tempo is available. Choose Settings → Set fallback BPM to set the standalone tempo independently. Settings → Standalone tempo = sample BPM copies the sample tempo once. Fallback supports whole BPM values from 30 to 300.
 
 Automatic analysis runs on import. **FIND BPM** recalculates from cached attacks in the background. Reanalysis never applies a new tempo, meter or first beat automatically. Review the result and choose **BPM OPTIONS → Accept** to use it. The saved working grid is independent of the detector result.
 
