@@ -115,3 +115,11 @@ The test inputs are generated monophonic signals. Performance on recordings, nat
 tests/Workspaces.h exercised native windows for two processors, independent resize, hiding and reopening, sampler editor destruction and recreation, undo and redo, docking and floating, serialized placement, sample replacement and peer cleanup. Synthetic work areas covered negative coordinates and unavailable displays. A 150% component snapshot verified scaled dimensions. Reviewed the [docked screenshot](docs/Docked.png).
 
 An actual multi-monitor DPI transition and FL Studio wrapper behavior still need [manual checks](docs/WINDOWS.md). The standalone app exits when its main application window closes.
+
+## Phase 13 build 9c19826
+
+[Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51355899281) passed both CTest targets and installation verification. Extracted the [package](https://github.com/treezysosa/DS-Boy/actions/runs/51355899281/artifacts/17673260521) and verified SHA-256 `42ed8453558c010d442263e67973a8323ef9fa9ed0aca9e94cd7c8df6618829d`.
+
+tests/Skins.h captures all ten skins in both workspaces, compares control bounds, verifies the original spectrum and serialized project state, and compares stereo output sample by sample with a second instance during playback. It also checks preview cancellation, preference persistence, 16 successive randomized starts, editor reopening and default restoration. See the [gallery](docs/Skins.png) and [picker](docs/SkinPicker.png).
+
+These checks use synthetic audio and an isolated preferences file. FL Studio, physical hardware and simultaneous multi-process startup remain untested.

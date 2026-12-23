@@ -62,3 +62,9 @@ Patterns.h generates bounded phrases relative to a tonic. LabTools.h holds selec
 LabWorkspace is a processor-owned component created on demand. It owns one Lab editor. The DocumentWindow borrows the workspace via setContentNonOwned, and the embedded mode parents it to a weakly tracked sampler editor. Detachment removes the old parent before installing a new one. Host editor destruction leaves the floating window alive and disables docking until a new editor attaches. Hiding the workspace stops its redraw timers. Processor teardown releases the native peer and its listeners before destroying the underlying state.
 
 LabPlacement uses JUCE logical display work areas, including negative monitor coordinates. The sampler stores width and height only. Note Lab stores its own floating rectangle and docking preference. The host retains control of the top-level VST3 editor position. The audio callback has no window responsibilities.
+
+## Phase 13 appearance
+
+Palette.h defines the ten shared color sets. Each processor creates a ThemeManager once. The active index belongs to the instance. A small XML preference file supplies defaults to future instances. SkinPicker.h stages a preview and can revert it without touching the project tree. The sampler, waveform, both Lab containers and JUCE look-and-feel read the same manager. Change notifications invalidate the views on the message thread. The Lab display maps cached FFT brightness through a 256-entry color table when gain or palette changes. The original spectrum and source samples remain unchanged.
+
+The audio callback never reads the theme, performs preference I/O or chooses random colors. Color previews do not publish a project snapshot or reset DSP voices.

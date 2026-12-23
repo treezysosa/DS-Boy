@@ -180,3 +180,9 @@ Commit 5feb969 retains a shared Note Lab through sampler editor recreation, adds
 Baseline 4266e9a uses global aqua and violet constants, fixed button colors and a precolored FFT image. There is no preference storage or skin selector.
 
 Plan to centralize ten palettes per processor, provide live preview with cancellation, persist manual and random startup settings independently of project state, recolor both workspaces and test layout, audio, MIDI, state and instance isolation on Windows.
+
+### Phase 13 result
+
+Commits 1d4b5ab and 9c19826 add ten color palettes with live preview, cancel, default reset and Random Color on Startup. Each instrument shares one theme manager between the sampler and Note Lab. Appearance preferences persist separately from audio presets. See the [skin guide](docs/SKINS.md).
+
+[Windows Release](https://github.com/treezysosa/DS-Boy/actions/runs/51355899281) passed both CTest targets and installer verification. The first gallery was blank. Flushing drawing before PNG capture fixed it. Verified the new archive checksum and reviewed the gallery. Simultaneous launches in separate processes can still repeat a color. Next is Phase 14 optimization, testing and installation.
