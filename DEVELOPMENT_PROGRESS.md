@@ -108,3 +108,9 @@ The first Windows test exposed a one-frame grain timing error. Commit d253b94 us
 Baseline 413f4d6 has seven panels and 33 dials. Echo sets send level only. Delay tap changes jump, release can continue rising during attack, smoothing and peak decay depend on rate or block size, and a transient clip can vanish before repaint.
 
 Plan to add a compatible delay balance, crossfade tap changes, capture release level, normalize smoothing and metering, guard against invalid inputs, and verify panel output plus previous phases on Windows.
+
+### Phase 7 result
+
+Commit 7759492 adds Delay Mix at the end of the parameter list, crossfades delay taps, blends filter mode transitions, normalizes smoothing by sample rate and captures the envelope level at release. Start and End apply at the next trigger. Input parameters and output samples have finite-value checks. Each channel has an independent one-second clip warning.
+
+[Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51220201291) passed 2/2 CTest targets and installation verification. Checked the archive digest and compact screenshot. See the [panel guide](docs/SOUND_DESIGN.md). Listening tests, CPU profiling and FL Studio automation remain open. The processor reads automation targets once per block. Next is Phase 8 playback, tempo synchronization, CLEAN and variations.

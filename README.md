@@ -2,9 +2,9 @@
 
 A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
 
-[Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51218828021/artifacts/17615756709) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51218828021)
+[Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51220201291/artifacts/17615927826) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51220201291)
 
-[Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
+[Sound design](docs/SOUND_DESIGN.md) · [Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
 
 ![Sampler with a generated pulse sequence](docs/Sampler.png)
 
@@ -43,7 +43,7 @@ Open [Windows Actions](https://github.com/treezysosa/DS-Boy/actions/workflows/wi
 
 Hold the key for a momentary effect or enable LATCH and tap again to release. STOP clears held effects and voices. Shorter rhythmic subdivisions take priority. Attack applies to the early part of a note and release is captured at note-off. CC1 controls filter cutoff by default. Select Learn in Settings and move another controller to change the assignment.
 
-Double-click knobs to reset. Filter Type values LP, HP and BP select low-pass, high-pass and band-pass. Crusher Amount controls quantization, Hold controls downsampling and CrushMix blends the result. Delay Beats overrides Time when positive. Set Echo above zero to send to the delay. The output meter turns red at full scale. There is no mastering limiter.
+Double-click knobs to reset. Filter Type values LP, HP and BP select low-pass, high-pass and band-pass. Crusher Amount controls quantization, Hold controls downsampling and CrushMix blends the result. Delay Beats overrides Time when positive. Set Echo above zero to send to the delay. Delay Mix at 0.50 preserves both direct and echo levels. Each channel holds a red warning for one second at full scale. There is no mastering limiter.
 
 ## Note Lab
 

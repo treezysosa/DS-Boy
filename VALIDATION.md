@@ -67,3 +67,11 @@ Generated pulse tests covered eight tempos from 45 to 180 BPM at 44.1, 48 and 96
 The first run of ba59979 failed the 45 ms grain repeat comparison. The corrected renderer passed the original tolerance and ten mid-slice repeat comparisons at 48 kHz. An isolated numerical harness also checked 100 grain periods each at 44.1, 48, 88.2, 96 and 192 kHz.
 
 tests/Performance.h compares all 15 black-key effects with a dry signal and checks specific timing or level behavior for gates, rolls, tape stop, grain burst, delay throw and release. It also exercises velocity, effect ownership, latch clearing, voice limits, stealing, one-shot and loop behavior. Audio differences alone cannot establish musical quality. Mouse gestures, hardware MIDI and FL Studio still require hands-on testing.
+
+## Phase 7 build 7759492
+
+[Windows build and tests](https://github.com/treezysosa/DS-Boy/actions/runs/51220201291) passed both CTest targets, including VST3 module loading, and verified the installed app and VST3 paths. Extracted the [ZIP](https://github.com/treezysosa/DS-Boy/actions/runs/51220201291/artifacts/17615927826) and verified its SHA-256 `9f1f2a265c6b2d5b4c7f365f0b993f55fd6f3a5d956bd147aff034ccc70ca1c6`.
+
+tests/SoundDesign.h changes one of 34 dials at a time on a synthetic stereo patch and checks that rendered audio changes. Additional tests check filter passbands, quantization and hold, per-channel clipping, invalid input, and parameter bounds. At 44.1, 48 and 96 kHz the suite checks alternating stereo echoes, delay tap transitions, smoothing time, release during attack and finite output under rapid filter changes. tests/Interface.h checks the new Mix attachment and control bounds at four editor sizes. Reviewed the 1080 by 720 Windows snapshot.
+
+These checks do not measure perceptual quality, CPU load, audible clicks under host automation or FL Studio compatibility.

@@ -23,6 +23,8 @@ Use Settings to change snapping. To return to the full view, scroll down until t
 
 ## Shape the sound
 
+See the [sound design guide](SOUND_DESIGN.md) for all seven panels and a dotted echo example.
+
 Drag a knob, adjust an output fader vertically, or edit the number below a control. Double-click resets a control. The four output faders are Volume, Gain, Pan and Master. Fade retains a rotary control. The two segmented meters show left and right levels in 2 dB steps, from -46 dB to full scale. Red indicates a peak at or above full scale. Reduce gain if red appears. The meters do not limit the audio.
 
 ## Play slices and notes
