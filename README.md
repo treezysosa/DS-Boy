@@ -2,9 +2,9 @@
 
 A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
 
-[Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51347449999/artifacts/17669646052) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51347449999)
+[Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51348937633/artifacts/17669980857) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51348937633)
 
-[MIDI and presets](docs/PROJECTS.md) · [Playback and variations](docs/PLAYBACK.md) · [Sound design](docs/SOUND_DESIGN.md) · [Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
+[WAV export](docs/EXPORT.md) · [MIDI and presets](docs/PROJECTS.md) · [Playback and variations](docs/PLAYBACK.md) · [Sound design](docs/SOUND_DESIGN.md) · [Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
 
 ![Sampler with a generated pulse sequence](docs/Sampler.png)
 
@@ -55,9 +55,9 @@ Open **NOTE LAB** to work on the same sample in a separate resizable window. The
 
 ## Export
 
-Choose the sample rate, bit depth, mono or stereo, normalization and optional six-second tail in Settings. **EXPORT WAV** renders the full processed sample, selected slice, all slices into a fresh folder or unprocessed source. The processed paths take a snapshot of current controls and effects, with loop disabled. A live MIDI performance is not recorded. Rendered tails have a fixed duration. CANCEL WAV can leave earlier completed slices in a batch.
+Choose format, channels, normalization and optional six-second tail in Settings. **EXPORT WAV** renders the processed full sample, selected slice, current RANDOM take, all slices or original audio. A batch publishes a new numbered set only after every file succeeds. CANCEL WAV stops the worker between blocks.
 
-Import a saved WAV from Explorer into the Playlist or import the MIDI file into the piano roll. Dragging from an export button after saving a single file uses JUCE's Windows external drag API. Host acceptance is unverified. There is no direct Playlist insertion.
+Choose **Show last export in Explorer** and drag the file into the Playlist. Single-file drag from EXPORT WAV depends on host support. Direct insertion is unavailable. See the [export guide](docs/EXPORT.md) for settings, timing and troubleshooting.
 
 ## Build and test
 

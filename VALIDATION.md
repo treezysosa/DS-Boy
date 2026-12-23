@@ -91,3 +91,11 @@ Synthetic pitch and duration checks do not cover perceived quality on music, hos
 tests/Projects.h learns CC74 at sample offset 128, saves before the UI timer runs and opens the preset in a second processor. It checks independent assignments, legacy CC migration, library discovery, rename collision handling, malformed input, host state replay, audio mismatch rejection and relinking. Restored values include DSP parameters, working and detected tempo, grid offset, meter, cuts, edited MIDI and Note Lab settings.
 
 The suite injects MIDI through JUCE. It does not operate physical devices, the Windows Recycle Bin, native file dialogs or FL Studio. See [manual checks](docs/PROJECTS.md).
+
+## Phase 10 build 058640a
+
+[Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51348937633) passed 2/2 CTest targets, VST3 module loading and installation verification. The [download](https://github.com/treezysosa/DS-Boy/actions/runs/51348937633/artifacts/17669980857) passed ZIP integrity checks and matched SHA-256 `b36472801cad35e719a374f6887b842b54e0101a8e1b60e5a75a24c5cbc9aa7a`.
+
+tests/WaveExport.h reopens generated mono and stereo files at 44.1, 48 and 96 kHz in 16-bit PCM, 24-bit PCM and 32-bit float. It checks headers, lengths, channel levels, processed slice gain and pan, normalization, throw and roll tails, invalid destinations, cancellation, batch ordering, folder collision cleanup and variation snapshot isolation. The live processor also receives a note during the background export test.
+
+These tests do not establish glitch-free operation under host load. Verify Windows file dialogs, drag acceptance, tempo alignment and FL Studio Playlist playback manually using the [export guide](docs/EXPORT.md).

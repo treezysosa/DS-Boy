@@ -44,3 +44,9 @@ Variations.h lives on the message thread inside the processor. Presets.h updates
 Controllers.h keeps independent atomic bindings and pending values per processor. Message-thread learning arms a single target. Each matching CC updates the current block at the event offset. The processor timer publishes coalesced updates through existing APVTS IDs. State capture overlays pending controller values on a copy so it can save a movement before the next timer tick.
 
 Schema 2 stores mappings by parameter ID in a Controllers child and retains the legacy cutoff assignment. Restoring older state migrates the single CC field and supplies the historical balance for patches predating Delay Mix. PresetFiles.h handles library files on the UI thread. The host and preset paths queue the same validated parameter tree. Source decoding, content tagging and analysis use the sample worker. Matching is required before editing data is applied to a tagged source.
+
+## Phase 10 WAV rendering
+
+WaveExport snapshots an immutable source reference plus copied project and control data. A processor-owned worker uses a separate Engine, resetting the delay history, noise generator and voices between passes and slices. Normalization progress advances across both passes and across files with equal weight per slice. Original-rate audio is read directly. Rate conversion for original audio uses a 64-tap windowed sinc. Processed output runs the live DSP at the destination sample rate.
+
+The worker owns temporary files until the WAV writer flushes and closes. Batch staging uses a unique sibling directory and a final directory move. Individual files and batch directories have distinct success states. The UI owns the destination path and initiates Windows file drag. The audio callback performs no file I/O.

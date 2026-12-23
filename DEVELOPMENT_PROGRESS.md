@@ -144,3 +144,9 @@ Commit 57ec5df adds per-instance MIDI Learn for 34 dials and faders, coalesced p
 Baseline 6f3e393 has a background WAV renderer, external file drag and basic round-trip tests. Progress restarts per file and normalization pass, a cancelled batch can leave partial output, active repeats can retrigger into tails, and the selected variation lacks an explicit export action.
 
 Plan to isolate export requests, protect sources and existing destinations, stage batches, separate terminal states, add a current-take action, improve rate conversion and verify generated files with the Windows decoder. FL Studio Playlist acceptance needs an actual host.
+
+### Phase 10 result
+
+Commit 058640a adds current variation export, original-audio rate conversion, staged batches, aggregate progress, separate cancellation and failure messages, export preference recall and a shortcut to the last destination in Explorer. Voice repeats stop before the optional six-second decay. See the [WAV guide](docs/EXPORT.md).
+
+The [Windows Release build](https://github.com/treezysosa/DS-Boy/actions/runs/51348937633) passed both CTest targets and installation verification. Verified archive integrity and checksum. FL Studio Playlist import, external drag and live CPU performance require hands-on validation. No direct Playlist insertion. Next is Phase 11 Note Lab.
