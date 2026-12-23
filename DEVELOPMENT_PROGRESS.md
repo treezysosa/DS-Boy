@@ -96,3 +96,9 @@ Implemented in 2bfce54. The detector now fits a constant beat grid, reports conf
 Baseline a225dcf has 21 slice keys, 15 effect bindings and basic finite-output tests. Grain burst retriggers the slice origin, tape stop can freeze at DC, latch transitions can strand effects and reducing polyphony leaves excess voices running.
 
 Plan to correct those behaviors, separate mouse and MIDI ownership, improve voice stealing and transitions, then test audible changes, rhythmic timing and release behavior in Windows Release.
+
+### Phase 6 result
+
+Implemented mouse velocity and sliding, independent effect holds, latch cleanup, release-aware voice stealing, short fades on voice retirement and immediate voice limit changes. Grain Burst captures a local window. Tape Stop reaches silence. Sweep works with a dry filter. Release duration is captured on note-off. See the [performance guide](docs/PERFORMANCE.md).
+
+The first Windows test exposed a one-frame grain timing error. Commit d253b94 uses integer frame counts and passed both [Windows Release tests and installation](https://github.com/treezysosa/DS-Boy/actions/runs/51218828021). Real controller, FL Studio and listening checks remain open, including clicks during rapid effect combinations. Next is Phase 7 review of the seven sound design panels and DSP.

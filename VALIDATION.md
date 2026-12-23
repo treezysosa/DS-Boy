@@ -59,3 +59,11 @@ ZIP SHA-256 is `894028c5b5a7ee1af2a5cf7d71c5446b7805cf14723db7431076ea9c1856780c
 [Windows Release run](https://github.com/treezysosa/DS-Boy/actions/runs/51216947427) passed both tests including the VST3 module check and subsequently verified installation. [Download archive](https://github.com/treezysosa/DS-Boy/actions/runs/51216947427/artifacts/17613607896) verified against GitHub SHA-256 `47d6eec416f27b5846a5c3146539936fb361627a386de5a41f0bf37abc262c29`.
 
 Generated pulse tests covered eight tempos from 45 to 180 BPM at 44.1, 48 and 96 kHz. Checks included uncertain inputs, mixed-tempo region selection, beat alignment, meter, tapping and manual corrections. A simulated 140 BPM host with a 100 BPM sample exercised sync. Listening tests on music and FL Studio validation remain open.
+
+## Phase 6 build d253b94
+
+[Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51218828021) passed 2/2 CTest targets and the installation check. The downloaded [ZIP](https://github.com/treezysosa/DS-Boy/actions/runs/51218828021/artifacts/17615756709) passed integrity checks and matched GitHub SHA-256 `9701d09d8ec3c6f91d1e4c731b5d638f437296e6e048c4e5c27602fc4af734b4`.
+
+The first run of ba59979 failed the 45 ms grain repeat comparison. The corrected renderer passed the original tolerance and ten mid-slice repeat comparisons at 48 kHz. An isolated numerical harness also checked 100 grain periods each at 44.1, 48, 88.2, 96 and 192 kHz.
+
+tests/Performance.h compares all 15 black-key effects with a dry signal and checks specific timing or level behavior for gates, rolls, tape stop, grain burst, delay throw and release. It also exercises velocity, effect ownership, latch clearing, voice limits, stealing, one-shot and loop behavior. Audio differences alone cannot establish musical quality. Mouse gestures, hardware MIDI and FL Studio still require hands-on testing.
