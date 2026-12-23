@@ -75,3 +75,11 @@ tests/Performance.h compares all 15 black-key effects with a dry signal and chec
 tests/SoundDesign.h changes one of 34 dials at a time on a synthetic stereo patch and checks that rendered audio changes. Additional tests check filter passbands, quantization and hold, per-channel clipping, invalid input, and parameter bounds. At 44.1, 48 and 96 kHz the suite checks alternating stereo echoes, delay tap transitions, smoothing time, release during attack and finite output under rapid filter changes. tests/Interface.h checks the new Mix attachment and control bounds at four editor sizes. Reviewed the 1080 by 720 Windows snapshot.
 
 These checks do not measure perceptual quality, CPU load, audible clicks under host automation or FL Studio compatibility.
+
+## Phase 8 build 87563fd
+
+[Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51345681089) passed 2/2 CTest targets, VST3 module loading and installer verification. The [archive](https://github.com/treezysosa/DS-Boy/actions/runs/51345681089/artifacts/17668263188) passed ZIP integrity testing and matched SHA-256 `41babe872025e0965bdfe0579c74d276038afcf774d0ff1753ca88489bd74b61`.
+
+tests/Playback.h checks 18 combinations of MIDI 48, 60 and 72 at 75 and 140 BPM against a 100 BPM source at 44.1, 48 and 96 kHz output. All measured frequencies were within 1 Hz of target and durations within five frames. Opposite-polarity channels remained aligned. Additional checks covered trimmed loops, one-shot auditions with LOOP enabled, all 12 variation selections, regeneration, editor reopening, restore and keep. tests/Checks.h reopened a 1.5× CLEAN render and verified 128000 output frames from 192000 input frames.
+
+Synthetic pitch and duration checks do not cover perceived quality on music, host transport behavior in FL Studio or worst-case real-time CPU load.

@@ -19,7 +19,7 @@ Automatic analysis runs on import. **FIND BPM** recalculates from cached attacks
 
 ## Playback
 
-With SYNC off, rhythmic gates, rolls, tape stop, filter sweep and beat-based delay use SAMPLE BPM. With SYNC on, these follow the host or fallback and the sampler and Note Lab scale playback by host BPM divided by sample BPM. At 100 BPM against a 140 BPM host this ratio is 1.4. Enable CLEAN to try pitch preservation. The current stretch algorithm is experimental.
+With SYNC off, rhythmic gates, rolls, tape stop, filter sweep and beat-based delay use SAMPLE BPM. With SYNC on, these follow the host or fallback and the sampler and Note Lab scale playback by host BPM divided by sample BPM. At 100 BPM against a 140 BPM host this ratio is 1.4. Enable [CLEAN](PLAYBACK.md) to preserve pitch when changing speed.
 
 TRIPLET adjusts rhythmic divisions, including Note Lab quantization. Delay Beats uses quarter-note units and overrides its free time when positive. LOOP repeats the trimmed audio range. Choose a beat-aligned slice for a musical loop. SYNC does not trim an arbitrary selection to exact bars.
 

@@ -120,3 +120,9 @@ Commit 7759492 adds Delay Mix at the end of the parameter list, crossfades delay
 Baseline 42f877d reads host PPQ, transport, meter and tempo and supports chromatic triggering, editable trims and looping. CLEAN blindly overlaps two grains. RANDOM repeats fixed seeds, can leave looping previews active and loses the restore point when the editor closes.
 
 Plan to implement bounded waveform-matched overlap-add on the resident sample, retain separate pitch and playhead clocks, test live and offline timing, improve transport edge cases and add reversible, regenerated variation banks.
+
+### Phase 8 result
+
+Commit 87563fd implements stereo waveform-matched CLEAN, corrected gate phase for negative PPQ and reversible 12-take banks. Preview a slice or FULL source once, regenerate, keep or restore across editor reopen. See [playback guide](docs/PLAYBACK.md).
+
+[Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51345681089) passed both CTest targets and installation verification. The ZIP passed integrity and checksum checks. Real music listening tests, FL Studio integration and high-polyphony profiling remain open. Very short slices and large ratios may repeat or soften transients. Next is Phase 9 MIDI, automation, presets and project restoration.

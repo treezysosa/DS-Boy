@@ -13,7 +13,7 @@ Load a sample and trigger a white key to hear the processing. PREVIEW auditions 
 
 **Texture** — Raise Saturation before adjusting Drive or Character. Drive pushes the signal into soft saturation. Character offsets the saturation curve for asymmetric distortion. Noise adds independent noise to each channel, including during silence. Texture blends the whole stage with the input. Turn Noise down for silent gaps.
 
-**Play** — Pitch is in semitones and Fine in cents. Speed is a multiplier. Start and End are fractions of the current slice or full sample, applied on the next trigger. Keep End above Start. REV flips direction. GATE, LOOP and FULL select playback behavior as described in the [keyboard guide](PERFORMANCE.md). CLEAN remains experimental.
+**Play** — Pitch is in semitones and Fine in cents. Speed is a multiplier. Start and End are fractions of the current slice or full sample, applied on the next trigger. Keep End above Start. REV flips direction. GATE, LOOP and FULL select playback behavior as described in the [keyboard guide](PERFORMANCE.md). See [CLEAN and variations](PLAYBACK.md) for pitch preservation and its limits.
 
 **Filter** — Type selects LP, HP or BP. Cutoff accepts Hz or a value such as 2.5k. Resonance emphasizes the cutoff region. Motion sweeps down from the selected frequency over each beat. FilterMix blends dry and filtered audio. The SWP performance key temporarily overrides the cutoff and mix.
 

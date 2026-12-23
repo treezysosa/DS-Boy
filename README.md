@@ -2,9 +2,9 @@
 
 A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
 
-[Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51220201291/artifacts/17615927826) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51220201291)
+[Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51345681089/artifacts/17668263188) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51345681089)
 
-[Sound design](docs/SOUND_DESIGN.md) · [Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
+[Playback and variations](docs/PLAYBACK.md) · [Sound design](docs/SOUND_DESIGN.md) · [Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
 
 ![Sampler with a generated pulse sequence](docs/Sampler.png)
 
@@ -25,8 +25,8 @@ Open [Windows Actions](https://github.com/treezysosa/DS-Boy/actions/workflows/wi
 3. Choose a method and press **AUTO CHOP**. **CHOP SETUP** controls sensitivity, spacing, quantization, snap and custom duration. Use Beat to follow nearby attacks or BPM for strict divisions. See the [chopping guide](docs/CHOPPING.md) for all eight methods.
 4. Click the waveform to audition. With **EDIT** enabled, Shift-click adds a boundary, dragging moves one and right-click removes it. Wheel zooms and Shift-wheel pans. Orange ticks indicate attacks. Edits use frame indices and leave the audio unchanged.
 5. Play the white keys from MIDI 60 (FL Studio C5). **BANK** moves in sets of 21 slices. With **FULL** enabled all MIDI pitches play the full sample chromatically, rooted at 60. Black-key effects are disabled in FULL.
-6. **GATE** releases a voice on note-off, **LOOP** repeats the trimmed range while held and **REV** changes direction. Start and End are fractions of the current slice or full file. **SYNC** follows host tempo using the working sample BPM. Standalone uses Fallback, which can be set from the sample BPM in Settings. **CLEAN** uses an experimental two-grain overlap algorithm. Listen for smearing or doubling, especially on attacks.
-7. **RANDOM** offers twelve repeatable variations of the current settings. Choose Restore original in the same menu to undo those changes. **PRESETS** opens factory settings and user .dsboy project files. Use the Windows file browser to rename and manage these files.
+6. **GATE** releases a voice on note-off, **LOOP** repeats the trimmed range while held and **REV** changes direction. Start and End are fractions of the current slice or full file. **SYNC** follows host tempo using the working sample BPM. Standalone uses Fallback, which can be set from the sample BPM in Settings. **CLEAN** uses waveform-matched stereo overlap-add. Listen for smearing or doubling, especially on attacks.
+7. **RANDOM** offers twelve variations with preview, keep and regenerate actions. Choose Restore original in the same menu to undo those changes. **PRESETS** opens factory settings and user .dsboy project files. Use the Windows file browser to rename and manage these files.
 8. Before moving projects, use **Settings → Collect sample into Documents** to make a managed copy and wait for the collection confirmation. Save the project again. The reference is an absolute path. On another computer use LOCATE to relink a missing file.
 
 ## Performance keys
