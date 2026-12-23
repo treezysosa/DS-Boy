@@ -68,3 +68,13 @@ Current phase 3 implemented at 8d4a67b. [Windows Release run](https://github.com
 Baseline 8391dd5 offered eight menu entries but Beat followed a rigid grid, Custom duplicated Equal, and Smart could pull distant markers onto unrelated attacks. Maximum-length splits could leave short tails. Manual snap ignored division, and history lost the selected slice and bank.
 
 Plan: refine transient frames in background analysis, distinguish each mode, expose duration, timing and snap choices, enforce valid spacing without modifying audio, restore marker history and banks together, test synthetic signals and MIDI mapping, then verify the Windows package.
+
+### Phase 4 result
+
+Phase 4 implemented at 26ca6fa. [Windows Release run](https://github.com/treezysosa/DS-Boy/actions/runs/51215270712) passed the instrument suite, VST3 factory registration and installer check. The downloaded ZIP matched GitHub's SHA-256. See [chopping guide](docs/CHOPPING.md).
+
+* Added attack-aware Beat, rigid BPM divisions, phrase and energy cues in Smart, Custom duration, partial quantization, optional zero crossing and balanced maximum-length splits. The dedicated CHOP SETUP menu shares space with CANCEL WAV during export.
+* Manual changes now preserve bank and selection in the edit history. Waveform selection follows its MIDI bank. Drag releases without movement leave undo intact. Edits do not write to source audio.
+* Synthetic tests cover all eight methods at three sample rates, straight and triplet divisions, quantization, spacing, snap targets, manual edits, bank 2 playback and marker restoration. The compact Windows capture shows CHOP SETUP within the existing layout.
+* Remaining limits include the 8,192-slice ceiling, a 64-edit history per open editor, fixed-tempo beat anchoring and unverified results on real music. No FL Studio or interactive Windows mouse session was run.
+* Next is Phase 5. Assess confidence, half/double estimates, first-beat alignment, tap tempo, region analysis and ambiguous or non-rhythmic inputs.
