@@ -102,3 +102,9 @@ Plan to correct those behaviors, separate mouse and MIDI ownership, improve voic
 Implemented mouse velocity and sliding, independent effect holds, latch cleanup, release-aware voice stealing, short fades on voice retirement and immediate voice limit changes. Grain Burst captures a local window. Tape Stop reaches silence. Sweep works with a dry filter. Release duration is captured on note-off. See the [performance guide](docs/PERFORMANCE.md).
 
 The first Windows test exposed a one-frame grain timing error. Commit d253b94 uses integer frame counts and passed both [Windows Release tests and installation](https://github.com/treezysosa/DS-Boy/actions/runs/51218828021). Real controller, FL Studio and listening checks remain open, including clicks during rapid effect combinations. Next is Phase 7 review of the seven sound design panels and DSP.
+
+## Phase 7 / Sound design and DSP
+
+Baseline 413f4d6 has seven panels and 33 dials. Echo sets send level only. Delay tap changes jump, release can continue rising during attack, smoothing and peak decay depend on rate or block size, and a transient clip can vanish before repaint.
+
+Plan to add a compatible delay balance, crossfade tap changes, capture release level, normalize smoothing and metering, guard against invalid inputs, and verify panel output plus previous phases on Windows.

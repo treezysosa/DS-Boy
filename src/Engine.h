@@ -2,7 +2,7 @@ struct Voice {
     int key = -1, begin = 0, end = 0;
     int source = 0;
     int grain = -1;
-    double gate = 1, anchor = 0, releaseTime = 0;
+    double envelope = 0, gate = 1, anchor = 0, releaseTime = 0;
     float last[2]{};
     double pos = 0, age = 0, release = -1, ratio = 1;
     float velocity = 0;
@@ -15,6 +15,7 @@ struct Engine {
     PerformanceKeys keys;
     float tail[2]{};
     double decay = 0;
+    float smooth = 0;
     void retire(Voice &v) {
         if (v.key >= 0)
             for (int c = 0; c < 2; ++c)
@@ -26,7 +27,9 @@ struct Engine {
             for (auto &v : voices)
                 retire(v);
         keys.configure(settings[33] > .5, settings[40] > .5, fx);
-        for (int i = 33; i < N; ++i)
+        p[8] = settings[8];
+        p[9] = settings[9];
+        for (int i = 33; i < delayMix; ++i)
             p[i] = settings[i];
         for (int i = int(p[41]); i < 32; ++i)
             if (voices[i].key >= 0)
@@ -36,6 +39,7 @@ struct Engine {
     void prepare(double rate, Values settings) {
         sr = rate;
         decay = exp(-1 / (.0006 * sr));
+        smooth = float(-std::expm1(-1 / (.007 * rate)));
         bus.prepare(rate);
         p = settings;
         reset();
@@ -98,8 +102,12 @@ struct Engine {
         v->pos = ((p[38] > .5) != bool(fx & 1)) ? v->end - v->begin - 1 : 0;
     }
     void frame(const Project &s, const Values &target, double bpm, float *out) {
-        for (int i = 0; i < N; i++)
-            p[i] += i >= 33 ? target[i] - p[i] : (target[i] - p[i]) * .003f;
+        // Timing changes use the bus crossfade. Trim values apply to the next trigger.
+        for (int i = 0; i < 33; ++i)
+            p[i] += (target[i] - p[i]) * smooth;
+        p[delayMix] += (target[delayMix] - p[delayMix]) * smooth;
+        p[19] = target[19];
+        p[23] = target[23];
         double beat = 60 / (p[34] > .5 ? bpm : s.tempo), phase = clock / beat;
         if (fx & 512)
             stop = jmin(1., stop + 1 / (sr * beat));
@@ -147,8 +155,10 @@ struct Engine {
             } else
                 v.grain = -1;
             double attack = (fx & 8192) ? .15 : p[24];
-            double amp =
-                v.age < attack ? v.age / attack : 1 - (1 - p[26]) * jmin(1., (v.age - attack) / p[25]);
+            if (v.release < 0)
+                v.envelope =
+                    v.age < attack ? v.age / attack : 1 - (1 - p[26]) * jmin(1., (v.age - attack) / p[25]);
+            double amp = v.envelope;
             if (v.release >= 0) {
                 amp *= jmax(0., 1 - v.release / v.releaseTime);
                 v.release += 1 / sr;

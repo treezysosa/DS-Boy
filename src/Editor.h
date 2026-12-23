@@ -212,7 +212,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             } else
                 b->onClick = [this, i] { action(i); };
         }
-        for (int i = 0; i < 33; i++) {
+        for (int dial = 0; dial < 34; dial++) {
+            const int i = dial == 33 ? delayMix : dial;
             auto *d = dials.add(new Slider);
             addAndMakeVisible(d);
             d->setName(controls[i].id);
@@ -533,8 +534,10 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         for (int k = 0; k < 7; k++) {
             auto part = deck.withX(deck.getX() + k * dx).withWidth(dx).withTrimmedTop(26);
             int h = part.getHeight() / 2;
-            for (int i = starts[k]; i < starts[k + 1]; i++) {
-                int j = i - starts[k], cols = j < 3 ? 3 : starts[k + 1] - starts[k] - 3;
+            const int count = starts[k + 1] - starts[k] + (k == 4 ? 1 : 0);
+            for (int j = 0; j < count; ++j) {
+                int i = k == 4 && j == 5 ? 33 : starts[k] + j;
+                int cols = j < 3 ? 3 : count - 3;
                 int width = dx / cols;
                 dials[i]->setBounds(part.getX() + j % 3 * width, part.getY() + j / 3 * h + 15, width,
                                     h - 16);
@@ -609,8 +612,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             for (int seg = 0; seg < 24; seg++) {
                 float db = Decibels::gainToDecibels(v);
                 auto colour = seg == 23 ? Colours::red : seg >= 20 ? Colours::orange : mint;
-                box(g, {getWidth() - 146 + seg * 5, 29 + c * 13, 4, 8}, db >= -46 + 2 * seg ? colour : ink,
-                    1);
+                box(g, {getWidth() - 146 + seg * 5, 29 + c * 13, 4, 8},
+                    (db >= -46 + 2 * seg || (seg == 23 && p.clipped[c].load())) ? colour : ink, 1);
             }
         }
         auto s = p.model.sample;
@@ -650,8 +653,9 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             g.drawHorizontalLine(r.getY() + 24, float(r.getX() + 4), float(r.getRight() - 4));
             label(g, r.removeFromTop(25), titles[k], k % 2 ? mint : violet, 14);
         }
-        for (int i = 0; i < 33; i++)
-            label(g, dials[i]->getBounds().translated(0, -15).withHeight(15), controls[i].id, paper, 11);
+        for (int i = 0; i < dials.size(); i++)
+            label(g, dials[i]->getBounds().translated(0, -15).withHeight(15), dials[i]->getName(), paper,
+                  11);
         bool full = p.raw[33]->load() > .5f;
         String feedback =
             full ? "FULL   /   CHROMATIC    C5 = 60" : "C5  /  MIDI 60     /     BLACK KEYS   FX";

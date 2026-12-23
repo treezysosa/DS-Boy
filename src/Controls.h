@@ -44,7 +44,13 @@ constexpr Control controls[] = {{"Saturation", 0, 1, 0},
                                 {"Gate", 0, 1, 0},
                                 {"Latch", 0, 1, 0},
                                 {"Voices", 1, 32, 8},
-                                {"Fallback", 30, 300, 120}};
+                                {"Fallback", 30, 300, 120},
+                                {"Mix", 0, 1, .5f}};
+constexpr int delayMix = 43;
+float checkedValue(int i, float value) {
+    const auto &c = controls[i];
+    return std::isfinite(value) ? jlimit(c.low, c.high, value) : c.init;
+}
 constexpr int N = int(std::size(controls));
 using Values = std::array<float, N>;
 AudioProcessorValueTreeState::ParameterLayout layout() {
@@ -53,7 +59,8 @@ AudioProcessorValueTreeState::ParameterLayout layout() {
         auto c = controls[i];
         list.add(std::make_unique<AudioParameterFloat>(
             ParameterID{c.id, 1}, c.id,
-            NormalisableRange<float>(c.low, c.high, (i >= 33 || i == 13 || i == 15 || i == 16) ? 1.f : 0.f),
+            NormalisableRange<float>(
+                c.low, c.high, ((i >= 33 && i < delayMix) || i == 13 || i == 15 || i == 16) ? 1.f : 0.f),
             c.init));
     }
     return list;

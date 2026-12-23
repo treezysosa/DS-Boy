@@ -62,7 +62,7 @@ struct Processor : AudioProcessor, private Timer {
     Values values() const {
         Values v;
         for (int i = 0; i < N; i++)
-            v[i] = raw[i]->load();
+            v[i] = checkedValue(i, raw[i]->load());
         return v;
     }
     void set(int i, float value) {
@@ -300,7 +300,14 @@ struct Processor : AudioProcessor, private Timer {
     std::atomic<bool> previewing{};
     double previewFrame = -1;
     const Sample *audioSource = nullptr;
+    std::atomic<bool> clipped[2]{};
+    int clipFrames[2]{};
     void prepareToPlay(double sr, int) override {
+        for (int c = 0; c < 2; ++c) {
+            clipped[c] = false;
+            meter[c] = 0;
+            clipFrames[c] = 0;
+        }
         previewFrame = -1;
         previewing = false;
         engine.prepare(sr, values());
@@ -475,15 +482,22 @@ struct Processor : AudioProcessor, private Timer {
                 }
             }
             for (int c = 0; c < 2; c++) {
-                audio.setSample(c, i, x[c] + y);
-                peaks[c] = jmax(peaks[c], std::abs(x[c] + y));
+                const float sum = x[c] + y;
+                const float value = std::isfinite(sum) ? sum : 0.f;
+                audio.setSample(c, i, value);
+                peaks[c] = jmax(peaks[c], std::abs(value));
             }
         }
         midi.clear();
         if (run)
             labTime = t;
-        for (int c = 0; c < 2; c++)
-            meter[c] = jmax(peaks[c], meter[c].load() * .94f);
+        const float fall = float(exp(-audio.getNumSamples() / (.2 * engine.sr)));
+        for (int c = 0; c < 2; c++) {
+            meter[c] = jmax(peaks[c], meter[c].load() * fall);
+            clipFrames[c] =
+                peaks[c] >= 1.f ? int(engine.sr) : jmax(0, clipFrames[c] - audio.getNumSamples());
+            clipped[c] = clipFrames[c] > 0;
+        }
         unsigned long long mask = 0;
         int latest = -1;
         for (auto &v : engine.voices)
