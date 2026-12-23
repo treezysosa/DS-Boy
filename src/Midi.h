@@ -11,4 +11,35 @@ struct Event {
     int key;
     float velocity;
     int slice = -1;
+    int source = 0;
+};
+
+// Each source owns its own momentary hold. MIDI uses 1..16, the editor uses 0.
+struct PerformanceKeys {
+    unsigned held[15]{};
+    bool latch = false;
+    void configure(bool full, bool nextLatch, int &mask) {
+        if (full || latch != nextLatch) {
+            for (auto &h : held)
+                h = 0;
+            mask = 0;
+        }
+        latch = nextLatch;
+    }
+    void press(int index, int source, bool down, int &mask) {
+        const unsigned owner = 1u << source;
+        auto &owners = held[index];
+        if (down)
+            owners |= owner;
+        else
+            owners &= ~owner;
+        const int bit = 1 << index;
+        if (latch) {
+            if (down)
+                mask ^= bit;
+        } else if (owners)
+            mask |= bit;
+        else
+            mask &= ~bit;
+    }
 };

@@ -273,6 +273,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         startTimerHz(25);
     }
     ~Editor() override {
+        if (key >= 0)
+            p.send({key, 0});
         lab.reset();
         setLookAndFeel(nullptr);
     }
@@ -547,6 +549,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                 keyboard.getHeight() * 3 / 5};
     }
     void mouseDrag(const MouseEvent &e) override {
+        if (e.eventComponent == this && key >= 0 && keyboard.contains(e.getPosition()))
+            mouseDown(e);
         if (e.eventComponent == buttons[11] && e.getDistanceFromDragStart() > 6 && p.render == -2 &&
             p.lastWave.existsAsFile())
             DragAndDropContainer::performExternalDragDropOfFiles({p.lastWave.getFullPathName()}, false,
@@ -558,8 +562,14 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         for (int pass : {-1, 1})
             for (int i = 60; i < 96; i++)
                 if (mapping(i) * pass > 0 && keyRect(i).contains(e.getPosition())) {
+                    if (key == i)
+                        return;
+                    if (key >= 0)
+                        p.send({key, 0});
                     key = i;
-                    p.send({i, 1});
+                    const auto r = keyRect(i);
+                    const float depth = float(e.y - r.getY()) / float(r.getHeight());
+                    p.send({i, jlimit(.2f, 1.f, .2f + depth)});
                     return;
                 }
     }

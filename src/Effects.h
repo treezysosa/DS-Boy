@@ -39,7 +39,7 @@ struct Effects {
             band[c] = bp + g * hp;
             lo[c] = lp + g * bp;
             float filtered = p[13] < .5 ? lp : p[13] < 1.5 ? hp : bp;
-            a += p[14] * (filtered - a);
+            a += ((fx & 2048) ? 1.f : p[14]) * (filtered - a);
             float levels = exp2f(p[15] - 1);
             if (counter == 0)
                 held[c] = a + p[17] * (roundf(a * levels) / levels - a);

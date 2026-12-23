@@ -11,6 +11,7 @@
 #include "Samples.h"
 #include "Chopping.h"
 #include "Tempo.h"
+#include "Performance.h"
 int testInstrument() {
     ScopedJuceInitialiser_GUI runtime;
     AudioFormatManager fm;
@@ -20,6 +21,7 @@ int testInstrument() {
     VERIFY(checkSamples(directory) == 0);
     VERIFY(checkChopping() == 0);
     VERIFY(checkTempo() == 0);
+    VERIFY(checkPerformance() == 0);
     for (String ext : {"wav", "aiff", "flac", "ogg", "mp3"}) {
         std::unique_ptr<AudioFormatReader> r(fm.createReaderFor(directory.getChildFile("tone." + ext)));
         VERIFY(r && r->lengthInSamples >= 8192);

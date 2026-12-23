@@ -1,6 +1,8 @@
 struct Voice {
     int key = -1, begin = 0, end = 0;
-    double gate = 1;
+    int source = 0;
+    double gate = 1, grain = -1, anchor = 0, releaseTime = 0;
+    float last[2]{};
     double pos = 0, age = 0, release = -1, ratio = 1;
     float velocity = 0;
 };
@@ -9,9 +11,30 @@ struct Engine {
     Values p{};
     Voice voices[32];
     int fx = 0;
+    PerformanceKeys keys;
+    float tail[2]{};
+    double decay = 0;
+    void retire(Voice &v) {
+        if (v.key >= 0)
+            for (int c = 0; c < 2; ++c)
+                tail[c] += v.last[c];
+        v = {};
+    }
+    void configure(const Values &settings) {
+        if ((settings[33] > .5) != (p[33] > .5))
+            for (auto &v : voices)
+                retire(v);
+        keys.configure(settings[33] > .5, settings[40] > .5, fx);
+        for (int i = 33; i < N; ++i)
+            p[i] = settings[i];
+        for (int i = int(p[41]); i < 32; ++i)
+            if (voices[i].key >= 0)
+                retire(voices[i]);
+    }
     double sr = 44100, clock = 0, stop = 0, head = 0;
     void prepare(double rate, Values settings) {
         sr = rate;
+        decay = exp(-1 / (.0006 * sr));
         bus.prepare(rate);
         p = settings;
         reset();
@@ -20,6 +43,9 @@ struct Engine {
         for (auto &v : voices)
             v = {};
         fx = 0;
+        keys = {};
+        keys.latch = p[40] > .5;
+        tail[0] = tail[1] = 0;
         clock = head = stop = 0;
     }
     void event(const Project &s, Event e) {
@@ -30,20 +56,17 @@ struct Engine {
         }
         int m = mapping(e.key);
         if (m < 0 && p[33] < .5 && e.slice < 0) {
-            int bit = 1 << (-m - 1);
-            if (p[40] > .5) {
-                if (e.velocity > 0)
-                    fx ^= bit;
-            } else if (e.velocity > 0)
-                fx |= bit;
-            else
-                fx &= ~bit;
+            keys.press(-m - 1, e.source, e.velocity > 0, fx);
             return;
         }
         if (e.velocity <= 0) {
             for (auto &v : voices)
-                if (v.key == e.key && (p[39] > .5 || p[35] > .5 || (fx & 16384)) && v.release < 0)
+                if (v.key == e.key && v.source == e.source && (p[39] > .5 || p[35] > .5 || (fx & 16384)) &&
+                    v.release < 0) {
                     v.release = 0;
+                    v.releaseTime = (fx & 16384) ? 1.5 : p[27];
+                    break;
+                }
             return;
         }
         if (!s.sample)
@@ -59,10 +82,13 @@ struct Engine {
                 v = &voices[k];
                 break;
             }
-            if (voices[k].age > v->age)
+            // Prefer a fading voice, then the oldest note.
+            if (voices[k].release > v->release ||
+                (voices[k].release == v->release && voices[k].age > v->age))
                 v = &voices[k];
         }
-        *v = {};
+        retire(*v);
+        v->source = e.source;
         v->key = e.key;
         v->velocity = e.velocity;
         v->begin = a + int(double(b - a) * p[8]);
@@ -90,34 +116,49 @@ struct Engine {
                 dir * sample.rate / sr * ((fx & 128) ? .5 : 1) * ((fx & 256) ? 2 : 1) * (1 - stop);
             double delta = base * pitch * speed;
             double period = beat * (p[36] > .5 ? 2. / 3 : 1);
-            if (fx & 1136) {
-                double repeat = (fx & 1024) ? .045 : period / ((fx & 64) ? 4 : (fx & 32) ? 2 : 1);
-                if (fmod(v.age, repeat) < 1 / sr)
+            if (fx & 112) {
+                double repeat = period / ((fx & 64) ? 4 : (fx & 32) ? 2 : 1);
+                if (fmod(v.age + .5 / sr, repeat) < 1 / sr)
                     v.pos = dir > 0 ? 0 : len - 1;
             }
             if (v.pos >= len || v.pos < 0) {
                 if (p[35] > .5 || fx & 1136)
                     v.pos -= len * floor(v.pos / len);
                 else {
-                    v.key = -1;
+                    retire(v);
                     continue;
                 }
             }
+            // Freeze a local 45 ms grain, with a 3 ms fade at either edge.
+            double window = 1;
+            if (fx & 1024) {
+                if (v.grain < 0) {
+                    v.anchor = v.pos;
+                    v.grain = 0;
+                }
+                if (v.grain >= .045) {
+                    v.grain -= .045;
+                    v.pos = v.anchor;
+                }
+                window = jmin(1., jmin(v.grain, .045 - v.grain) / .003);
+                v.grain += 1 / sr;
+            } else
+                v.grain = -1;
             double attack = (fx & 8192) ? .15 : p[24];
             double amp =
                 v.age < attack ? v.age / attack : 1 - (1 - p[26]) * jmin(1., (v.age - attack) / p[25]);
             if (v.release >= 0) {
-                amp *= jmax(0., 1 - v.release / ((fx & 16384) ? 1.5 : p[27]));
+                amp *= jmax(0., 1 - v.release / v.releaseTime);
                 v.release += 1 / sr;
                 if (amp <= 0) {
-                    v.key = -1;
+                    retire(v);
                     continue;
                 }
             }
             double gateLength = period / ((fx & 8) ? 4 : (fx & 4) ? 2 : 1);
             double gateTarget = (fx & 14) && fmod(clock, gateLength) > gateLength * .5 ? 0 : 1;
             v.gate += jlimit(-500 / sr, 500 / sr, gateTarget - v.gate);
-            amp *= v.gate;
+            amp *= v.gate * window * jmin(1., (1 - stop) * 10);
             amp *= v.velocity * jmin(1., jmin(v.pos + 1, len - v.pos) / (sample.rate * p[32]));
             for (int c = 0; c < 2; c++) {
                 auto read = [&](double pos) {
@@ -133,11 +174,16 @@ struct Engine {
                     x = float(w * read(v.pos + (u - .5) * shift) +
                               (1 - w) * read(v.pos + (u < .5 ? u : u - 1) * shift));
                 }
-                out[c] += float(amp * x);
+                v.last[c] = float(amp * x);
+                out[c] += v.last[c];
             }
             head = (v.begin + v.pos) / sample.size();
             v.pos += p[37] > .5 ? base * speed : delta;
             v.age += 1 / sr;
+        }
+        for (int c = 0; c < 2; ++c) {
+            out[c] += tail[c];
+            tail[c] = std::abs(tail[c]) < 1.e-8f ? 0.f : float(tail[c] * decay);
         }
         bus.process(out, p, beat, phase, fx);
         clock += 1 / sr;

@@ -372,10 +372,7 @@ struct Processor : AudioProcessor, private Timer {
         }
         if (hostPlaying && validPosition && settings[34] > .5)
             engine.clock = hostBeat.load() * 60 / bpm;
-        if (settings[33] > .5)
-            engine.fx = 0;
-        for (int i = 33; i < N; i++)
-            engine.p[i] = settings[i];
+        engine.configure(settings);
         {
             auto r = fifo.read(fifo.getNumReady());
             r.forEach([&](int i) {
@@ -405,7 +402,8 @@ struct Processor : AudioProcessor, private Timer {
                     auto msg = meta.getMessage();
                     if (msg.isNoteOnOrOff())
                         engine.event(*p,
-                                     {msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.f});
+                                     {msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.f,
+                                      -1, msg.getChannel()});
                     if (msg.isAllSoundOff()) {
                         previewFrame = -1;
                         engine.bus.silence();

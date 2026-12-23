@@ -90,3 +90,9 @@ Plan: score periodic attacks and refine the beat period at sample resolution, re
 Implemented in 2bfce54. The detector now fits a constant beat grid, reports confidence and suggests a meter when accents support one. Added range analysis, tap averaging, tempo alternatives, first beat adjustments and bar fitting. See the [tempo guide](docs/TEMPO.md).
 
 [Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51216947427) passed both CTest targets and the installer check. Verified the downloaded archive checksum and reviewed the compact screenshot. FL Studio playback and real music remain untested. Tempo drift requires manual range selection. Next is Phase 6 keyboard and performance effect verification.
+
+## Phase 6 / Performance keyboard
+
+Baseline a225dcf has 21 slice keys, 15 effect bindings and basic finite-output tests. Grain burst retriggers the slice origin, tape stop can freeze at DC, latch transitions can strand effects and reducing polyphony leaves excess voices running.
+
+Plan to correct those behaviors, separate mouse and MIDI ownership, improve voice stealing and transitions, then test audible changes, rhythmic timing and release behavior in Windows Release.
