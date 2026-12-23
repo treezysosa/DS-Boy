@@ -51,10 +51,26 @@ int testInstrument() {
     proc.status = "Estimate 120 BPM";
     s->file = directory.getChildFile("Pulse.wav");
     VERIFY(checkInterface(static_cast<Editor &>(*editor), proc) == 0);
+    // Exercise a live slice and a held effect before taking the smaller snapshot.
+    AudioBuffer<float> preview(2, 2048);
+    MidiBuffer keys;
+    keys.addEvent(MidiMessage::noteOn(1, 63, 1.f), 0);
+    keys.addEvent(MidiMessage::noteOn(1, 60, 1.f), 0);
+    proc.processBlock(preview, keys);
+    VERIFY(proc.fx == 2 && proc.keys == 1 && proc.head > 0);
     editor->setSize(1080, 720);
     VERIFY(capture(*editor, "Compact"));
+    proc.set(33, 1);
+    keys.addEvent(MidiMessage::allSoundOff(1), 0);
+    keys.addEvent(MidiMessage::noteOn(1, 61, 1.f), 1);
+    proc.processBlock(preview, keys);
+    VERIFY(proc.keys == 2 && proc.fx == 0);
     editor->setSize(1680, 1050);
     VERIFY(capture(*editor, "Large"));
+    proc.set(33, 0);
+    keys.addEvent(MidiMessage::allSoundOff(1), 0);
+    proc.processBlock(preview, keys);
+    VERIFY(proc.keys == 0 && proc.soundingKey == -1);
     editor->setSize(1260, 850);
     VERIFY(capture(*editor, "Sampler"));
     Lab lab(proc);

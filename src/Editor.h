@@ -386,7 +386,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         row = r.removeFromTop(36);
         w = row.getWidth() / 11;
         for (auto *s : {&sampleTempo, &bars, &slices})
-            s->setBounds(row.removeFromLeft(w + 4).reduced(2));
+            s->setBounds(row.removeFromLeft(jmax(105, w + 4)).reduced(2));
         mode.setBounds(row.removeFromLeft(w).reduced(2));
         division.setBounds(row.removeFromLeft(70).reduced(2));
         for (int i : {14, 15, 16, 17, 23, 24})

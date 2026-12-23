@@ -47,6 +47,18 @@ struct Skin : LookAndFeel_V4 {
         setColour(ComboBox::backgroundColourId, ink);
         setColour(ComboBox::outlineColourId, panel);
     }
+    void drawButtonText(Graphics &g, TextButton &button, bool hover, bool down) override {
+        auto text = button.getButtonText();
+        if (text != "+" && text != "-") {
+            LookAndFeel_V4::drawButtonText(g, button, hover, down);
+            return;
+        }
+        auto centre = button.getLocalBounds().getCentre();
+        g.setColour(down ? mint : paper);
+        g.fillRect(centre.x - 4, centre.y - 1, 8, 2);
+        if (text == "+")
+            g.fillRect(centre.x - 1, centre.y - 4, 2, 8);
+    }
     void drawButtonBackground(Graphics &g, Button &b, const Colour &background, bool hover,
                               bool down) override {
         auto r = b.getLocalBounds().toFloat().reduced(1);
