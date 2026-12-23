@@ -235,13 +235,13 @@ struct Lab : Component, Surface, private Timer {
         auto &img = display;
         g.drawImage(img, 60, top(), w - 60, h(), int(left * img.getWidth()), 120 - base - rows,
                     jmax(1, int(img.getWidth() / zoom)), rows);
-        for (int k = base; k < base + rows; k++) {
+        for (int k = base + rows - 1; k >= base; --k) {
             bool black = MidiMessage::isMidiNoteBlack(k);
             int row = y(k) + h();
             box(g, {0, row, 59, h() / rows}, black ? panel : paper, 0);
             if (k % 12 == 0) {
-                box(g, {1, row - 6, 56, 12}, mint, 1);
-                label(g, {0, row - 6, 58, 12}, MidiMessage::getMidiNoteName(k, true, true, 5), ink, 11);
+                box(g, {1, row - 7, 40, 13}, mint, 1);
+                label(g, {0, row - 7, 40, 13}, MidiMessage::getMidiNoteName(k, true, true, 5), ink, 11);
                 label(g, {0, y(k) - 6, 58, 12}, String(int(MidiMessage::getMidiNoteInHertz(k))) + " Hz",
                       mint, 11);
             }

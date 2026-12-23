@@ -47,19 +47,62 @@ struct Skin : LookAndFeel_V4 {
         setColour(ComboBox::backgroundColourId, ink);
         setColour(ComboBox::outlineColourId, panel);
     }
+    void drawButtonBackground(Graphics &g, Button &b, const Colour &background, bool hover,
+                              bool down) override {
+        auto r = b.getLocalBounds().toFloat().reduced(1);
+        bool lit = b.getToggleState();
+        auto c = lit ? mint : background;
+        if (hover)
+            c = c.brighter(.12f);
+        g.setColour(ink);
+        g.fillRoundedRectangle(r.translated(0, 1), 6);
+        g.setGradientFill(
+            ColourGradient(c.brighter(.08f), 0, 0, c.darker(down ? .45f : .14f), 0, r.getHeight(), false));
+        g.fillRoundedRectangle(r, 5);
+        g.setColour(hover || b.hasKeyboardFocus(false) ? mint : lit ? paper : muted.withAlpha(.27f));
+        g.drawRoundedRectangle(r, 5, 1);
+    }
+    void drawLinearSlider(Graphics &g, int x, int y, int w, int h, float pos, float, float,
+                          Slider::SliderStyle, Slider &) override {
+        int mid = x + w / 2;
+        box(g, {mid - 4, y, 8, h}, ink, 3);
+        box(g, {mid - 2, int(pos), 4, jmax(0, y + h - int(pos))}, mint, 2);
+        for (int i = 0; i <= 8; i++) {
+            g.setColour(muted.withAlpha(.6f));
+            g.fillRect(mid - 14, y + h * i / 8, i % 4 == 0 ? 8 : 4, 1);
+        }
+        box(g, {mid - 11, int(pos) - 5, 22, 12}, ink, 3);
+        box(g, {mid - 10, int(pos) - 5, 20, 10}, paper, 2);
+        box(g, {mid - 9, int(pos) - 1, 18, 2}, panel, 0);
+    }
     void drawRotarySlider(Graphics &g, int x, int y, int w, int h, float v, float a, float b,
                           Slider &) override {
         auto r = Rect(x, y, w, h).toFloat().reduced(4);
         auto centre = r.getCentre();
-        float rad = jmin(r.getWidth(), r.getHeight()) * .5f;
-        g.setGradientFill(ColourGradient(Colour(0xff657187), 0, r.getY(), ink, 0, r.getBottom(), false));
-        g.fillEllipse(centre.x - rad, centre.y - rad, 2 * rad, 2 * rad);
-        Path arc;
-        arc.addCentredArc(centre.x, centre.y, rad, rad, 0, a, a + (b - a) * v, true);
-        g.setColour(mint);
-        g.strokePath(arc, PathStrokeType(2.4f));
-        g.drawLine({centre.getPointOnCircumference(rad * .5f, a + (b - a) * v),
-                    centre.getPointOnCircumference(rad * .85f, a + (b - a) * v)},
+        float rad = jmin(34.f, jmin(r.getWidth(), r.getHeight()) * .5f);
+        if (rad < 4)
+            return;
+        auto ring = [&](float end, Colour c, float thickness) {
+            Path arc;
+            arc.addCentredArc(centre.x, centre.y, rad, rad, 0, a, end, true);
+            g.setColour(c);
+            g.strokePath(arc, PathStrokeType(thickness, PathStrokeType::curved, PathStrokeType::rounded));
+        };
+        float angle = a + (b - a) * v;
+        ring(b, ink, 3);
+        ring(angle, mint.withAlpha(.16f), 6);
+        ring(angle, mint, 2);
+        auto face = Rectangle<float>(2 * rad - 6, 2 * rad - 6).withCentre(centre);
+        g.setColour(ink);
+        g.fillEllipse(face.translated(0, 2));
+        g.setGradientFill(
+            ColourGradient(Colour(0xff617086), 0, face.getY(), ink, 0, face.getBottom(), false));
+        g.fillEllipse(face);
+        g.setColour(muted.withAlpha(.45f));
+        g.drawEllipse(face, .8f);
+        g.setColour(paper);
+        g.drawLine({centre.getPointOnCircumference(rad * .34f, angle),
+                    centre.getPointOnCircumference(rad * .78f, angle)},
                    2);
     }
 };

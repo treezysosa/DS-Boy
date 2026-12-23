@@ -32,3 +32,9 @@ Phase 1 foundation verified at [7016a33](https://github.com/treezysosa/DS-Boy/co
 * Phase 13 needs the ten shared skins and persisted random startup behavior. Phase 14 needs device tests, installer options, licensing review, performance profiling and real DAW testing. FL Studio is first. No DAW, Windows 10/11 client machine or physical audio device has been tested in this run.
 
 See [architecture](docs/ARCHITECTURE.md), [dependency review](docs/DEPENDENCIES.md) and [validation plan](VALIDATION.md).
+
+## Phase 2 / Main sampler interface
+
+Baseline 562798b has the functional editor, seven parameter panels and both workspaces. The overview uses 10 ms peaks even when zoomed. The keyboard labels unmapped keys as slices and black keys do not show chromatic activity in FULL. Note Lab overdraws octave labels.
+
+Plan: preserve control order and parameter IDs, refine shared hardware styling, add faders and live status, improve the waveform and keyboard, correct octave labels, then verify layout bounds, automation and rendering in the Windows Release build. No new reference artwork was supplied.

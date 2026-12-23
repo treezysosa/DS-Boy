@@ -22,7 +22,9 @@ struct Processor : AudioProcessor, private Timer {
     AbstractFifo fifo{128};
     Event queue[128];
     std::atomic<float> tempo{120}, head{}, meter[2]{};
-    std::atomic<int> active{}, fx{}, progress{-1}, render{-1};
+    std::atomic<int> soundingKey{-1};
+    std::atomic<unsigned long long> keys{};
+    std::atomic<int> fx{}, progress{-1}, render{-1};
     std::atomic<bool> cancel{}, playing{}, hostPlaying{};
     std::atomic<double> labTime{};
     std::atomic<int> sound{1}, audition{-1};
@@ -316,11 +318,16 @@ struct Processor : AudioProcessor, private Timer {
             labTime = t;
         for (int c = 0; c < 2; c++)
             meter[c] = jmax(peaks[c], meter[c].load() * .94f);
-        int mask = 0;
+        unsigned long long mask = 0;
+        int latest = -1;
         for (auto &v : engine.voices)
-            if (mapping(v.key) > 0)
-                mask |= 1 << (mapping(v.key) - 1);
-        active = mask;
+            if (v.key >= 0) {
+                latest = v.key;
+                if (mapping(v.key) != 0)
+                    mask |= 1ULL << (v.key - 60);
+            }
+        keys = mask;
+        soundingKey = latest;
         fx = engine.fx;
         head = float(engine.head);
         reading = nullptr;

@@ -19,7 +19,7 @@ jobs:
           $app = "$env:ProgramFiles\DS BOY\DS BOY.exe"
           if (!(Test-Path "$plugin\Contents\x86_64-win\DS BOY.vst3") -or !(Test-Path $app)) {throw 'Missing installed files'}
           Copy-Item $plugin Output -Recurse
-          Copy-Item $app,Sampler.png,NoteLab.png,README.md,VALIDATION.md Output
+          Copy-Item $app,Sampler.png,Compact.png,Large.png,NoteLab.png,README.md,VALIDATION.md Output
       - uses: actions/upload-artifact@v6
         with:
           name: DS-Boy-x64

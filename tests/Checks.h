@@ -7,12 +7,13 @@
         }                                                                                                  \
     } while (false)
 #include "Foundation.h"
+#include "Interface.h"
 int testInstrument() {
     ScopedJuceInitialiser_GUI runtime;
     AudioFormatManager fm;
     fm.registerBasicFormats();
     auto directory = File::getCurrentWorkingDirectory().getChildFile("tests");
-    VERIFY(testFoundation(directory)==0);
+    VERIFY(testFoundation(directory) == 0);
     for (String ext : {"wav", "aiff", "flac", "ogg", "mp3"}) {
         std::unique_ptr<AudioFormatReader> r(fm.createReaderFor(directory.getChildFile("tone." + ext)));
         VERIFY(r && r->lengthInSamples >= 8192);
@@ -49,6 +50,11 @@ int testInstrument() {
     };
     proc.status = "Estimate 120 BPM";
     s->file = directory.getChildFile("Pulse.wav");
+    VERIFY(checkInterface(static_cast<Editor &>(*editor), proc) == 0);
+    editor->setSize(1080, 720);
+    VERIFY(capture(*editor, "Compact"));
+    editor->setSize(1680, 1050);
+    VERIFY(capture(*editor, "Large"));
     editor->setSize(1260, 850);
     VERIFY(capture(*editor, "Sampler"));
     Lab lab(proc);

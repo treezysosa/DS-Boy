@@ -58,6 +58,10 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             int i = buttons.size();
             auto *b = buttons.add(new TextButton(name));
             addAndMakeVisible(b);
+            if (i == 0 || i == 1 || i == 10 || i == 11) {
+                b->setColour(TextButton::buttonColourId, i < 2 ? mint : violet);
+                b->setColour(TextButton::textColourOffId, ink);
+            }
             if ((i >= 4 && i <= 8) || (i >= 18 && i <= 20)) {
                 b->setClickingTogglesState(true);
                 toggles.add(new AudioProcessorValueTreeState::ButtonAttachment(
@@ -68,7 +72,9 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         for (int i = 0; i < 33; i++) {
             auto *d = dials.add(new Slider);
             addAndMakeVisible(d);
-            d->setSliderStyle(Slider::RotaryHorizontalVerticalDrag);
+            d->setName(controls[i].id);
+            d->setSliderStyle(i >= 28 && i <= 31 ? Slider::LinearVertical
+                                                 : Slider::RotaryHorizontalVerticalDrag);
             d->setTextBoxStyle(Slider::TextBoxBelow, false, 65, 16);
             attachments.add(
                 new AudioProcessorValueTreeState::SliderAttachment(p.params, controls[i].id, *d));
@@ -139,6 +145,12 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             variations = false;
             sampleTempo.setValue(p.model.tempo, dontSendNotification);
         }
+        for (int id : {1, 2, 3, 9, 11, 22, 23})
+            buttons[id]->setEnabled(s != nullptr);
+        buttons[14]->setEnabled(!wave.undo.empty());
+        buttons[15]->setEnabled(!wave.redo.empty());
+        buttons[16]->setEnabled(p.model.bank > 0);
+        buttons[17]->setEnabled((p.model.bank + 1) * 21 < int(p.model.cuts.size()) - 1);
         buttons[24]->setEnabled(p.progress >= 0 || p.render >= 0);
         repaint();
     }
@@ -430,19 +442,39 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         key = -1;
     }
     void paint(Graphics &g) override {
-        g.fillAll(Colour(0xff596272));
+        ColourGradient metal(muted, 0, 0, panel, 0, float(getHeight()), false);
+        metal.addColour(.07, Colour(0xff495668));
+        metal.addColour(.92, Colour(0xff354152));
+        g.setGradientFill(metal);
+        g.fillAll();
+
         box(g, getLocalBounds().reduced(4), ink, 14);
         box(g, getLocalBounds().reduced(9), Colour(0xff191e29), 12);
-        label(g, {20, 16, 155, 48}, "DS  BOY", mint, 32);
-        label(g, {179, 20, 185, 40}, "SAMPLE   /   STATION", muted, 14);
+        for (int x : {15, getWidth() - 15})
+            for (int y : {15, getHeight() - 15}) {
+                g.setColour(muted.withAlpha(.7f));
+                g.fillEllipse(float(x - 3), float(y - 3), 6.f, 6.f);
+                g.setColour(ink);
+                g.drawLine(float(x - 2), float(y + 1), float(x + 2), float(y - 1), 1.5f);
+            }
+        for (int y : {27, 41}) {
+            g.setColour(mint);
+            g.drawRoundedRectangle(33.f, float(y), 25.f, 11.f, 2.f, 2.f);
+        }
+        label(g, {63, 16, 134, 48}, "DS BOY", paper, 32);
+        label(g, {195, 20, 163, 40}, "SAMPLE STATION", mint, 14);
         label(g, {375, 20, getWidth() - 720, 40},
               p.progress >= 0 ? "Analyzing " + String(p.progress.load()) + "%" : p.status, violet, 15);
         label(g, {getWidth() - 340, 20, 180, 40}, "DAW BPM   " + String(p.tempo.load(), 1), paper, 17);
         for (int c = 0; c < 2; c++) {
             float v = p.meter[c];
-            box(g, {getWidth() - 150, 30 + c * 11, 120, 7}, ink);
-            box(g, {getWidth() - 150, 30 + c * 11, int(120 * jmin(1.f, v)), 7},
-                v >= 1 ? Colours::red : mint);
+            label(g, {getWidth() - 164, 26 + c * 13, 14, 13}, c ? "R" : "L", muted, 11);
+            for (int seg = 0; seg < 24; seg++) {
+                float db = Decibels::gainToDecibels(v);
+                auto colour = seg == 23 ? Colours::red : seg >= 20 ? Colours::orange : mint;
+                box(g, {getWidth() - 146 + seg * 5, 29 + c * 13, 4, 8}, db >= -46 + 2 * seg ? colour : ink,
+                    1);
+            }
         }
         auto s = p.model.sample;
         if (s)
@@ -452,6 +484,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                       " ch    /    " + String(int(p.model.cuts.size()) - 1) + " slices    /    " +
                       String(s->duration() * p.model.tempo / (60 * beats), 2) + " bars",
                   paper);
+        else
+            label(g, {22, 109, getWidth() - 44, 26}, "SAMPLER READY", muted, 12);
         int j = 0;
         for (auto *d : {&sampleTempo, &bars, &slices})
             label(g, d->getBounds().translated(0, 25).withHeight(20),
@@ -468,17 +502,34 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         for (int k = 0; k < 7; k++) {
             int w = deck.getWidth() / 7;
             auto r = deck.withX(deck.getX() + k * w).withWidth(w).reduced(2);
-            box(g, r, panel);
+            box(g, r, ink, 7);
+            box(g, r.reduced(1), panel, 6);
+            auto accent = k % 2 ? mint : violet;
+            box(g, {r.getX() + 10, r.getY() + 11, 5, 5}, accent, 2);
+            g.setColour(ink);
+            g.drawHorizontalLine(r.getY() + 24, float(r.getX() + 4), float(r.getRight() - 4));
             label(g, r.removeFromTop(25), titles[k], k % 2 ? mint : violet, 14);
         }
         for (int i = 0; i < 33; i++)
             label(g, dials[i]->getBounds().translated(0, -15).withHeight(15), controls[i].id, paper, 11);
+        bool full = p.raw[33]->load() > .5f;
+        String feedback =
+            full ? "FULL   /   CHROMATIC    C5 = 60" : "C5  /  MIDI 60     /     BLACK KEYS   FX";
+        if (s && !full)
+            feedback = "SLICE " + String(wave.selected + 1) + "    /    " + String(wave.zoom, 1) +
+                       "x    /    C5 = 60";
+        if (p.fx != 0) {
+            feedback = "FX ";
+            for (int i = 0; i < 15; i++)
+                if (p.fx & (1 << i))
+                    feedback += "   " + String(effects[i]);
+        }
         label(g, {392, keyboard.getY() - 34, getWidth() - 425, 34},
               "BANK " + String(p.model.bank + 1) + "    /    " +
                   (p.render >= 0    ? "Rendering " + String(p.render.load()) + "%"
                    : p.render == -2 ? String("WAV saved")
                    : p.render == -3 ? String("Render cancelled or failed")
-                                    : String("C5  /  MIDI 60     /     BLACK KEYS   FX")),
+                                    : feedback),
               mint);
         for (int pass : {1, -1})
             for (int i = 60; i < 96; i++) {
@@ -486,11 +537,20 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                 if (n * pass < 0)
                     continue;
                 auto r = keyRect(i);
-                bool on = n > 0 ? (p.active & (1 << (n - 1))) : (p.fx & (1 << (-n - 1)));
-                box(g, r, on ? mint : n > 0 ? paper : ink);
-                label(g, r.removeFromBottom(24),
-                      n > 0 ? String(n + p.model.bank * 21) + " / " + String(i) : String(effects[-n - 1]),
-                      on || n > 0 ? ink : violet, 11);
+                bool on = (full || n > 0) ? (p.keys.load() & (1ULL << (i - 60))) != 0
+                                          : (p.fx & (1 << (-n - 1))) != 0;
+                bool mapped = full || n < 0 || n + p.model.bank * 21 < int(p.model.cuts.size());
+                Colour face = on ? mint : n < 0 ? ink : mapped ? paper : muted;
+                box(g, r, face.darker(.45f), 4);
+                box(g, r.withTrimmedBottom(4), face, 4);
+                if (n < 0) {
+                    box(g, {r.getX() + 4, r.getY() + 5, r.getWidth() - 8, 3}, on ? ink : violet, 1);
+                }
+                String caption = full     ? MidiMessage::getMidiNoteName(i, true, true, 5)
+                                 : n < 0  ? String(effects[-n - 1])
+                                 : mapped ? String(n + p.model.bank * 21) + " / " + String(i)
+                                          : String("-");
+                label(g, r.removeFromBottom(25), caption, on || n > 0 ? ink : paper, 11);
             }
     }
 };
