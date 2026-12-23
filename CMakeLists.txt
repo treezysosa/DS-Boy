@@ -21,7 +21,7 @@ endif()
 juce_add_plugin(DSBoy COMPANY_NAME "Treezy" PLUGIN_MANUFACTURER_CODE Trzy PLUGIN_CODE DsBy
     IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE FORMATS VST3 Standalone PRODUCT_NAME "DS BOY")
 target_sources(DSBoy PRIVATE src/Plugin.cpp
-    src/Base.h src/SampleLoader.h src/Analysis.h src/Tempo.h src/Chop.h
+    src/Base.h src/SampleLoader.h src/Analysis.h src/Tempo.h src/TempoControls.h src/Chop.h
     src/Controls.h src/Midi.h src/Effects.h src/Engine.h src/State.h src/Export.h
     src/Theme.h src/Wave.h src/Lab.h src/LabWindow.h src/Presets.h src/Editor.h)
 target_compile_features(DSBoy PRIVATE cxx_std_17)

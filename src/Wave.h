@@ -4,6 +4,20 @@ struct Wave : Component {
     int selected = 0, moving = -1, snap = 1;
     int previewKey = -1;
     bool edit = false;
+    int regionAnchor = -1, regionFirst = 0, regionEnd = 0;
+    bool hasRegion() const { return regionEnd > regionFirst; }
+    void clearRegion() {
+        regionAnchor = -1;
+        regionFirst = regionEnd = 0;
+    }
+    void setRegion(int a, int b) {
+        if (!p.model.sample || a == b) {
+            regionFirst = regionEnd = 0;
+            return;
+        }
+        regionFirst = jlimit(0, p.model.sample->size(), jmin(a, b));
+        regionEnd = jlimit(0, p.model.sample->size(), jmax(a, b) + 1);
+    }
     struct Arrangement {
         std::vector<int> cuts;
         int selected, bank;
@@ -192,6 +206,19 @@ struct Wave : Component {
                 previous = k;
             }
         }
+        if (hasRegion()) {
+            int start = x(regionFirst), finish = x(regionEnd);
+            g.setColour(Colours::orange.withAlpha(.19f));
+            g.fillRect(start, 0, finish - start, h);
+            g.setColour(Colours::orange);
+            g.drawVerticalLine(start, 0, float(h));
+            g.drawVerticalLine(finish, 0, float(h));
+            int pos = jlimit(0, jmax(0, w - 160), start);
+            box(g, {pos, 21, 160, 20}, ink, 3);
+            label(g, {pos, 21, 160, 20},
+                  "BPM RANGE   " + String((regionEnd - regionFirst) / s.rate, 2) + "s", Colours::orange,
+                  12);
+        }
         if (p.previewing || p.soundingKey.load() >= 0) {
             int play = x(p.head * s.size());
             g.setColour(paper);
@@ -213,6 +240,11 @@ struct Wave : Component {
             return;
         auto &c = m.cuts;
         int f = frame(e.x);
+        clearRegion();
+        if (e.mods.isAltDown()) {
+            regionAnchor = f;
+            return;
+        }
         if (edit) {
             if (e.mods.isShiftDown()) {
                 insertAt(f);
@@ -246,10 +278,15 @@ struct Wave : Component {
         p.send({previewKey, 1, selected});
     }
     void mouseDrag(const MouseEvent &e) override {
+        if (regionAnchor >= 0 && p.model.sample) {
+            setRegion(regionAnchor, frame(e.x));
+            return;
+        }
         if (moving > 0 && p.model.sample)
             dragTo(frame(e.x));
     }
     void mouseUp(const MouseEvent &) override {
+        regionAnchor = -1;
         finishMove();
         if (previewKey >= 0)
             p.send({previewKey, 0});

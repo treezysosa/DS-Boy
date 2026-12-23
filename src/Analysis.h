@@ -7,6 +7,7 @@ struct Note {
 };
 struct Sample {
     File file;
+    TempoEstimate detected;
     int analysisChannel = 0;
     AudioBuffer<float> data;
     double rate = 44100, bpm = 0, confidence = 0;
@@ -108,7 +109,7 @@ struct Sample {
         for (int i = 0; i < frames; i++) {
             if (job->shouldExit() || (generation && generation->load() != token))
                 return false;
-            bool onset = i > 0 && peaks[i] > .001f && flux[i] > .025f && flux[i] > flux[i - 1] &&
+            bool onset = peaks[i] > .001f && flux[i] > .025f && (i == 0 || flux[i] > flux[i - 1]) &&
                          (i + 1 == frames || flux[i] >= flux[i + 1]);
             bool phrase = quiet >= 8 && peaks[i] > .025f;
             quiet = peaks[i] < .015f ? quiet + 1 : 0;
@@ -131,9 +132,9 @@ struct Sample {
                 transitions.push_back(start);
         }
         progress = 99;
-        const auto tempo = estimateTempo(flux, hits, rate, hop, begin, end, generation, token);
-        bpm = tempo.bpm;
-        confidence = tempo.confidence;
+        detected = estimateTempo(flux, hits, rate, hop, begin, end, generation, token);
+        bpm = detected.bpm;
+        confidence = detected.confidence;
         return true;
     }
 };

@@ -10,6 +10,7 @@
 #include "Interface.h"
 #include "Samples.h"
 #include "Chopping.h"
+#include "Tempo.h"
 int testInstrument() {
     ScopedJuceInitialiser_GUI runtime;
     AudioFormatManager fm;
@@ -18,6 +19,7 @@ int testInstrument() {
     VERIFY(testFoundation(directory) == 0);
     VERIFY(checkSamples(directory) == 0);
     VERIFY(checkChopping() == 0);
+    VERIFY(checkTempo() == 0);
     for (String ext : {"wav", "aiff", "flac", "ogg", "mp3"}) {
         std::unique_ptr<AudioFormatReader> r(fm.createReaderFor(directory.getChildFile("tone." + ext)));
         VERIFY(r && r->lengthInSamples >= 8192);
@@ -55,7 +57,8 @@ int testInstrument() {
         FileOutputStream out(File::getCurrentWorkingDirectory().getChildFile(name + ".png"));
         return PNGImageFormat().writeImageToStream(c.createComponentSnapshot(c.getLocalBounds()), out);
     };
-    proc.status = "Estimate 120 BPM";
+    proc.estimate = s->detected;
+    proc.status = proc.tempoMessage();
     s->file = directory.getChildFile("Pulse.wav");
     VERIFY(checkInterface(static_cast<Editor &>(*editor), proc) == 0);
     // Exercise a live slice and a held effect before taking the smaller snapshot.

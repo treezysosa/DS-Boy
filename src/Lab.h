@@ -119,8 +119,8 @@ struct Lab : Component, Surface, private Timer {
         case 7:
             remember();
             for (auto &a : n) {
-                double tick = 15 / m.tempo;
-                a.start = round(a.start / tick) * tick;
+                double tick = 15 / m.tempo * (p.raw[36]->load() > .5 ? 2. / 3 : 1.);
+                a.start = jmax(0., m.offset + round((a.start - m.offset) / tick) * tick);
             }
             break;
         case 8: {

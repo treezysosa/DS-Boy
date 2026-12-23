@@ -163,14 +163,17 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
     int key = -1, rate = 48000, bits = 24, beats = 4;
     int channels = 2;
     bool normalise = false, tail = false;
-    double minimum = .04, maximum = 0, previousTap = 0;
+    double minimum = .04, maximum = 0;
     float threshold = .08f;
     Rect keyboard, deck;
     TextButton listen{"PREVIEW"}, cancelExport{"CANCEL WAV"};
 #include "Presets.h"
+#include "TempoControls.h"
     Editor(Processor &proc) : AudioProcessorEditor(proc), Surface(proc), wave(proc) {
         setLookAndFeel(&skin);
         addAndMakeVisible(wave);
+        addAndMakeVisible(tapButton);
+        tapButton.onClick = [this] { tapAt(Time::getMillisecondCounterHiRes()); };
         wave.gridBeats = [this] { return options().divisionBeats(); };
         addAndMakeVisible(chopSetup);
         chopSetup.onClick = [this] { chopMenu(); };
@@ -283,6 +286,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             wave.redo.clear();
             wave.selected = 0;
             wave.moving = -1;
+            wave.clearRegion();
+            taps = {};
             wave.zoom = 1;
             wave.scroll = 0;
             variations = false;
@@ -468,8 +473,12 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         wave.selected = jlimit(0, int(m.cuts.size()) - 2, wave.selected);
         if (i == 1)
             autoChop();
-        if (i == 2)
-            p.findTempo();
+        if (i == 2) {
+            if (wave.hasRegion())
+                tempoAction(14);
+            else
+                p.findTempo();
+        }
         if (i == 9)
             randomise();
         if (i == 14 || i == 15)
@@ -480,32 +489,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             p.publish();
         }
         if (i == 23)
-            menu(this,
-                 {"Accept estimate", "Half estimate", "Double estimate", "Tap tempo",
-                  "First beat = selected start", "Analyze selection"},
-                 [this, s](int n) {
-                     auto &project = p.model;
-                     if (project.sample != s)
-                         return;
-                     if (n <= 3 && p.estimate.bpm > 0)
-                         sampleTempo.setValue(p.estimate.bpm * (n == 1   ? 1
-                                                                : n == 2 ? .5
-                                                                         : 2),
-                                              sendNotificationSync);
-                     if (n == 4) {
-                         double now = Time::getMillisecondCounterHiRes();
-                         if (now - previousTap < 2500)
-                             sampleTempo.setValue(60000 / (now - previousTap), sendNotificationSync);
-                         previousTap = now;
-                     }
-                     int k = jlimit(0, int(project.cuts.size()) - 2, wave.selected);
-                     if (n == 5) {
-                         project.offset = project.cuts[k] / s->rate;
-                         p.publish();
-                     }
-                     if (n == 6)
-                         p.findTempo(project.cuts[k], project.cuts[k + 1]);
-                 });
+            tempoMenu();
     }
     static constexpr int starts[] = {0, 5, 10, 15, 19, 24, 28, 33};
     void resized() override {
@@ -521,6 +505,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             buttons[i]->setBounds(row.removeFromLeft(w).reduced(2));
         auto info = r.removeFromTop(31);
         listen.setBounds(info.removeFromLeft(104).reduced(2));
+        tapButton.setBounds(info.removeFromLeft(62).reduced(2));
         cancelExport.setBounds(info.removeFromRight(112).reduced(2));
         chopSetup.setBounds(cancelExport.getBounds());
         wave.setBounds(r.removeFromTop(getHeight() / 4));
@@ -606,7 +591,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         label(g, {63, 16, 134, 48}, "DS BOY", paper, 32);
         label(g, {195, 20, 163, 40}, "SAMPLE STATION", mint, 14);
         label(g, {375, 20, getWidth() - 720, 40}, p.loadingMessage(), violet, 15);
-        label(g, {getWidth() - 340, 20, 180, 40}, "DAW BPM   " + String(p.tempo.load(), 1), paper, 17);
+        label(g, {getWidth() - 340, 20, 180, 40},
+              String(p.hasHostTempo ? "DAW BPM   " : "FALLBACK   ") + String(p.tempo.load(), 1), paper, 17);
         for (int c = 0; c < 2; c++) {
             float v = p.meter[c];
             label(g, {getWidth() - 164, 26 + c * 13, 14, 13}, c ? "R" : "L", muted, 11);
@@ -619,14 +605,15 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         }
         auto s = p.model.sample;
         if (s)
-            label(g, {130, 109, getWidth() - 268, 26},
+            label(g, {195, 109, getWidth() - 337, 26},
                   s->file.getFileName() + "    /    " + String(s->duration(), 2) + " s    /    " +
                       String(int(s->rate)) + " Hz    /    " + String(s->data.getNumChannels()) +
                       " ch    /    " + String(int(p.model.cuts.size()) - 1) + " slices    /    " +
-                      String(s->duration() * p.model.tempo / (60 * beats), 2) + " bars",
+                      String((s->duration() - p.model.offset) * p.model.tempo / (60 * beats), 2) +
+                      " bars   " + String(beats) + "/4",
                   paper);
         else
-            label(g, {130, 109, getWidth() - 268, 26}, "SAMPLER READY", muted, 12);
+            label(g, {195, 109, getWidth() - 337, 26}, "SAMPLER READY", muted, 12);
         int j = 0;
         for (auto *d : {&sampleTempo, &bars, &slices})
             label(g, d->getBounds().translated(0, 25).withHeight(20),
@@ -636,9 +623,10 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                                               : "SLICES/BAR",
                   muted, 11);
         label(g, {mode.getX(), mode.getBottom(), getWidth() - mode.getX() - 24, 18},
-              wave.edit ? "SHIFT + CLICK  add    /    DRAG  move    /    RIGHT CLICK  remove    /    WHEEL "
-                          " zoom    /    SHIFT + WHEEL  scroll"
-                        : "WHEEL   zoom      /      SHIFT + WHEEL   scroll      /      CLICK   audition",
+              wave.edit
+                  ? "SHIFT + CLICK  add    /    DRAG  move    /    RIGHT CLICK  remove    /    WHEEL "
+                    " zoom    /    SHIFT + WHEEL  scroll"
+                  : "WHEEL   zoom      /      SHIFT + WHEEL   scroll      /      ALT + DRAG   BPM range",
               muted, 11);
         const char *titles[] = {"TEXTURE", "PLAY", "FILTER", "CRUSHER", "DELAY", "AMP ENV", "OUTPUT"};
         for (int k = 0; k < 7; k++) {

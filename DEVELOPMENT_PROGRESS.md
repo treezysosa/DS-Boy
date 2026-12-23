@@ -78,3 +78,9 @@ Phase 4 implemented at 26ca6fa. [Windows Release run](https://github.com/treezys
 * Synthetic tests cover all eight methods at three sample rates, straight and triplet divisions, quantization, spacing, snap targets, manual edits, bank 2 playback and marker restoration. The compact Windows capture shows CHOP SETUP within the existing layout.
 * Remaining limits include the 8,192-slice ceiling, a 64-edit history per open editor, fixed-tempo beat anchoring and unverified results on real music. No FL Studio or interactive Windows mouse session was run.
 * Next is Phase 5. Assess confidence, half/double estimates, first-beat alignment, tap tempo, region analysis and ambiguous or non-rhythmic inputs.
+
+## Phase 5 / Tempo analysis and beat alignment
+
+Baseline 4df119d estimates tempo in whole 10 ms lag steps without phase or meter tracking. Tap tempo uses one interval and requires reopening a menu for each tap. Region analysis is restricted to one slice.
+
+Plan: score periodic attacks and refine the beat period at sample resolution, reject weak evidence, suggest first beat and meter, add a multi-tap control and arbitrary analysis range, retain user overrides, align effects and Note Lab to the working grid, and verify synthetic signals plus the Windows build.

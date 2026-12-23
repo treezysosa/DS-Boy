@@ -73,7 +73,7 @@ struct Engine {
     void frame(const Project &s, const Values &target, double bpm, float *out) {
         for (int i = 0; i < N; i++)
             p[i] += i >= 33 ? target[i] - p[i] : (target[i] - p[i]) * .003f;
-        double beat = 60 / bpm, phase = clock / beat;
+        double beat = 60 / (p[34] > .5 ? bpm : s.tempo), phase = clock / beat;
         if (fx & 512)
             stop = jmin(1., stop + 1 / (sr * beat));
         else

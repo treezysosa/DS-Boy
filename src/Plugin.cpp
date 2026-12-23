@@ -121,6 +121,9 @@ struct Processor : AudioProcessor, private Timer {
     }
     String activity;
     TempoEstimate estimate;
+    bool regional = false;
+    std::atomic<bool> hasHostTempo{};
+
     void cancelLoad() {
         ++generation;
         progress = -1;
@@ -137,6 +140,7 @@ struct Processor : AudioProcessor, private Timer {
         audition = -1;
         model = {};
         estimate = {};
+        regional = false;
         missing = {};
         publish();
         status = "Drop audio here";
@@ -151,10 +155,11 @@ struct Processor : AudioProcessor, private Timer {
         return phase + " " + String(percent) + "%  /  " + status;
     }
     String tempoMessage() const {
-        return estimate.bpm > 0
-                   ? String(estimate.confidence < .55 ? "LOW CONFIDENCE  " : "Estimate  ") +
-                         String(estimate.bpm, 1) + " BPM   " + String(int(100 * estimate.confidence)) + "%"
-                   : "NO CLEAR BPM   /   manual grid";
+        auto prefix = regional ? String("REGION   ") : String();
+        if (estimate.bpm <= 0)
+            return prefix + "NO CLEAR BPM   /   manual grid";
+        return prefix + (estimate.reliable() ? "Estimate   " : "LOW CONFIDENCE   ") +
+               String(estimate.bpm, 1) + " BPM   " + String(int(100 * estimate.confidence)) + "%";
     }
     using Completion = std::function<void()>;
     template <typename Task> void startJob(String phase, String filename, Task task) {
@@ -203,15 +208,16 @@ struct Processor : AudioProcessor, private Timer {
                          audition = -1;
                          model = {};
                          model.sample = sample;
-                         estimate = {sample->bpm, sample->confidence};
+                         estimate = sample->detected;
+                         regional = false;
                          if (state.isValid()) {
                              decode(model, state["data"].toString());
                              model.tempo = jlimit(15., 600., double(state["tempo"]));
                              model.offset = jlimit(0., sample->duration(), double(state["offset"]));
                              model.bank = int(state["bank"]);
                          } else {
-                             if (sample->confidence > .55 && sample->bpm > 0)
-                                 model.tempo = sample->bpm;
+                             if (estimate.reliable())
+                                 model.tempo = std::round(estimate.bpm * 10) / 10.;
                              ChopOptions initial;
                              initial.minimum = .01;
                              model.chop(initial);
@@ -234,6 +240,7 @@ struct Processor : AudioProcessor, private Timer {
                      return [=] {
                          if (model.sample == sample) {
                              estimate = result;
+                             regional = begin != 0 || end > 0;
                              status = tempoMessage();
                          }
                      };
@@ -326,18 +333,25 @@ struct Processor : AudioProcessor, private Timer {
         } while (p != current.load());
         auto settings = values();
         double bpm = settings[42];
+        bool validBpm = false, validPosition = false;
+        hostPlaying = false;
         if (auto *ph = getPlayHead())
             if (auto pos = ph->getPosition()) {
                 hostPlaying = pos->getIsPlaying();
-                if (auto time = pos->getPpqPosition())
+                if (auto time = pos->getPpqPosition(); time && std::isfinite(*time)) {
                     hostBeat = *time;
+                    validPosition = true;
+                }
                 if (auto sig = pos->getTimeSignature()) {
                     hostNumerator = sig->numerator;
                     hostDenominator = sig->denominator;
                 }
-                if (auto b = pos->getBpm())
+                if (auto b = pos->getBpm(); b && std::isfinite(*b) && *b > 0) {
                     bpm = jlimit(15., 600., *b);
+                    validBpm = true;
+                }
             }
+        hasHostTempo = validBpm;
         tempo = float(bpm);
         if (settings[10] != priorCutoff) {
             priorCutoff = settings[10];
@@ -356,7 +370,7 @@ struct Processor : AudioProcessor, private Timer {
             engine.reset();
             last = p->revision;
         }
-        if (hostPlaying && settings[34] > .5)
+        if (hostPlaying && validPosition && settings[34] > .5)
             engine.clock = hostBeat.load() * 60 / bpm;
         if (settings[33] > .5)
             engine.fx = 0;
