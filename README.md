@@ -2,6 +2,10 @@
 
 A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
 
+[Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51207817730/artifacts/17611630152) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51207817730)
+
+![Sampler with a generated pulse sequence](docs/Sampler.png)
+
 ## Download and install
 
 Open [Windows Actions](https://github.com/treezysosa/DS-Boy/actions/workflows/windows.yml), select the latest successful tested build, and download **DS-Boy-x64** under Artifacts. GitHub may require sign-in. Extract the ZIP before launching anything.
@@ -40,6 +44,8 @@ Hold the key for a momentary effect or enable LATCH and tap again to release. ST
 Double-click knobs to reset. Filter Type values LP, HP and BP select low-pass, high-pass and band-pass. Crusher Amount controls quantization, Hold controls downsampling and CrushMix blends the result. Delay Beats overrides Time when positive. Set Echo above zero to send to the delay. The output meter turns red at full scale. There is no mastering limiter.
 
 ## Note Lab
+
+![Note Lab with eight A4 events](docs/NoteLab.png)
 
 Open **NOTE LAB** to work on the same sample in a separate resizable window. The upper panel shows FFT energy on a musical scale. Click an event to add a note, or click and drag in the lower roll. Drag the right edge to change length. Shift-click selects multiple notes, Shift-wheel adjusts selected velocities and right-click deletes. Wheel scrolls horizontally. Zoom, octave and range adjust the view.
 

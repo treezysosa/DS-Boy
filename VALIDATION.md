@@ -23,3 +23,9 @@ Run on Windows 10 and 11 with an x64 Intel and AMD PC. Record the Windows build,
 * Quick Grab estimates one pitch at a time. It can miss short notes and confuse harmonics. Piano audition uses generated partials. Selected groups support copy, paste, velocity and deletion. Drag edits affect one note. Playback uses the sample duration.
 * The sample is memory-resident. Project restoration is asynchronous, so immediate offline bounce before loading completes can miss notes. Sample collection copies the file on demand and is not a portable embedded project. User presets use native file management.
 * Audition, file drag, standalone device handling, live window lifetime and installer behavior require interactive Windows validation. No real DAW session is part of CI.
+
+## Preview build beb6d6b
+
+[Windows run 51207817730](https://github.com/treezysosa/DS-Boy/actions/runs/51207817730) passed the smoke suite, silent installer execution and installed-path checks on Windows Server 2022. The archive contains the installed x64 app and VST3 bundle. The plugin exports GetPluginFactory. The octave captions on the small piano keys can be hard to read at default height. Use Range to show fewer octaves or enlarge Note Lab.
+
+ZIP SHA-256 is `8baf1c710f9e949f7dadfb16aec4d3510a4618521470d7d5db6a3057a0f6a8ac`.
