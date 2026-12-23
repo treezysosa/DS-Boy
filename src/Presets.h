@@ -4,6 +4,8 @@ void presets() {
           "Open project preset"},
          [this](int n) {
              if (n <= 3) {
+                 p.variations = {};
+                 p.send({60, 0, -1, variationSource});
                  for (int i = 0; i < N; i++)
                      p.set(i, controls[i].init);
                  if (n == 2) {
@@ -33,30 +35,47 @@ void presets() {
              });
          });
 }
-Values original{};
-bool variations = false;
-void randomise() {
-    if (!variations) {
-        original = p.values();
-        variations = true;
+void chooseTake(int action) {
+    auto &bank = p.variations;
+    if (!bank.active || !p.model.sample)
+        return;
+    if (action == 13) {
+        bank = {};
+        p.status = "Take kept";
+        return;
     }
-    StringArray choices = {"Restore original"};
-    for (int i = 1; i <= 12; i++)
-        choices.add("Take " + String(i));
-    menu(this, choices, [this](int i) {
-        for (int k : {5, 7, 10, 38, 24, 0})
-            p.set(k, original[k]);
-        if (i == 1) {
-            variations = false;
-            return;
-        }
-        Random rng((int64)i * 67891);
-        p.set(5, float(rng.nextInt(13) - 6));
-        p.set(7, .75f + rng.nextFloat() * .5f);
-        p.set(10, float(1200 + rng.nextInt(18000)));
-        p.set(38, rng.nextBool() ? 1.f : 0.f);
-        p.set(24, rng.nextFloat() * .08f);
-        p.set(0, rng.nextFloat() * .8f);
-        p.send({60, 1, wave.selected});
-    });
+    if (action == 14) {
+        bank.generate(p.values(), Random::getSystemRandom());
+        action = 1;
+    }
+    const bool restore = action == 15;
+    const auto &settings = restore ? bank.original : bank.takes[action - 1];
+    for (int id : Variations::ids)
+        p.set(id, settings[id]);
+    if (restore) {
+        bank = {};
+        p.send({60, 0, -1, variationSource});
+        p.status = "Original restored";
+        return;
+    }
+    bank.selected = action - 1;
+    p.status = "Take " + String(action) + " / 12";
+    const int slice = p.values()[33] > .5f ? -2 : jlimit(0, int(p.model.cuts.size()) - 2, wave.selected);
+    p.send({60, 1, slice, variationSource});
+}
+void randomise() {
+    auto &bank = p.variations;
+    if (!bank.active || bank.selected < 0)
+        bank.generate(p.values(), Random::getSystemRandom());
+    StringArray choices;
+    for (int i = 0; i < 12; ++i) {
+        auto &take = bank.takes[i];
+        choices.add(String(i == bank.selected ? "* " : "") + "Take " + String(i + 1) + "    " +
+                    String(take[5], 1) + " st    " + String(take[7], 2) + "x" +
+                    (take[38] > .5f ? "    REV" : ""));
+    }
+    choices.add("Keep current settings");
+    choices.add("Generate 12 more and play first");
+    choices.add("Restore original");
+    menu(this, choices, [this](int action) { chooseTake(action); });
 }

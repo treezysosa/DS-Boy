@@ -13,6 +13,7 @@
 #include "Tempo.h"
 #include "Performance.h"
 #include "SoundDesign.h"
+#include "Playback.h"
 int testInstrument() {
     ScopedJuceInitialiser_GUI runtime;
     AudioFormatManager fm;
@@ -25,6 +26,8 @@ int testInstrument() {
     VERIFY(checkPerformance() == 0);
     VERIFY(checkSoundDesign() == 0);
     VERIFY(checkMeters() == 0);
+    VERIFY(checkPlayback() == 0);
+    VERIFY(checkVariations() == 0);
     for (String ext : {"wav", "aiff", "flac", "ogg", "mp3"}) {
         std::unique_ptr<AudioFormatReader> r(fm.createReaderFor(directory.getChildFile("tone." + ext)));
         VERIFY(r && r->lengthInSamples >= 8192);
@@ -127,6 +130,12 @@ int testInstrument() {
     VERIFY(renderWave(proc, project, settings, wav.getFile(), -2, 48000, 24, false, false, 120, 0));
     std::unique_ptr<AudioFormatReader> result(fm.createReaderFor(wav.getFile()));
     VERIFY(result && result->lengthInSamples == 192000 && result->bitsPerSample == 24);
+    TemporaryFile cleanWav(".wav");
+    settings[34] = settings[37] = 1;
+    VERIFY(renderWave(proc, project, settings, cleanWav.getFile(), -2, 48000, 24, false, false,
+                      project.tempo * 1.5, 0));
+    result.reset(fm.createReaderFor(cleanWav.getFile()));
+    VERIFY(result && result->lengthInSamples == 128000);
     VERIFY(writeMidi(project, mid.getFile()));
     MidiFile midi;
     FileInputStream input(mid.getFile());

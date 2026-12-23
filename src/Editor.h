@@ -293,7 +293,6 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             taps = {};
             wave.zoom = 1;
             wave.scroll = 0;
-            variations = false;
             sampleTempo.setValue(p.model.tempo, dontSendNotification);
         }
         for (int id : {1, 2, 3, 9, 11, 22, 23})

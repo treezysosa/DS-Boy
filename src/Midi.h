@@ -43,3 +43,4 @@ struct PerformanceKeys {
             mask &= ~bit;
     }
 };
+constexpr int variationSource = 17;

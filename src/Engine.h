@@ -1,4 +1,6 @@
+#include "Stretch.h"
 struct Voice {
+    Stretch stretch;
     int key = -1, begin = 0, end = 0;
     int source = 0;
     int grain = -1;
@@ -59,6 +61,13 @@ struct Engine {
             reset();
             return;
         }
+        if (e.source == variationSource) {
+            for (auto &voice : voices)
+                if (voice.source == variationSource)
+                    retire(voice);
+            if (e.velocity <= 0)
+                return;
+        }
         int m = mapping(e.key);
         if (m < 0 && p[33] < .5 && e.slice < 0) {
             keys.press(-m - 1, e.source, e.velocity > 0, fx);
@@ -118,6 +127,7 @@ struct Engine {
                 continue;
             auto &sample = *s.sample;
             double len = v.end - v.begin;
+            const double before = v.pos;
             double pitch = v.ratio * exp2((p[5] + p[6] / 100) / 12.);
             double speed = p[7] * (p[34] > .5 ? bpm / s.tempo : 1);
             double dir = ((p[38] > .5) != bool(fx & 1)) ? -1 : 1;
@@ -125,13 +135,13 @@ struct Engine {
                 dir * sample.rate / sr * ((fx & 128) ? .5 : 1) * ((fx & 256) ? 2 : 1) * (1 - stop);
             double delta = base * pitch * speed;
             double period = beat * (p[36] > .5 ? 2. / 3 : 1);
-            if (fx & 112) {
+            if ((fx & 112) && v.source != variationSource) {
                 double repeat = period / ((fx & 64) ? 4 : (fx & 32) ? 2 : 1);
                 if (fmod(v.age + .5 / sr, repeat) < 1 / sr)
                     v.pos = dir > 0 ? 0 : len - 1;
             }
             if (v.pos >= len || v.pos < 0) {
-                if (p[35] > .5 || fx & 1136)
+                if (v.source != variationSource && (p[35] > .5 || fx & 1136))
                     v.pos -= len * floor(v.pos / len);
                 else {
                     retire(v);
@@ -140,7 +150,7 @@ struct Engine {
             }
             // Freeze a local 45 ms grain, with a 3 ms fade at either edge.
             double window = 1;
-            if (fx & 1024) {
+            if ((fx & 1024) && v.source != variationSource) {
                 if (v.grain < 0) {
                     v.anchor = v.pos;
                     v.grain = 0;
@@ -168,10 +178,17 @@ struct Engine {
                 }
             }
             double gateLength = period / ((fx & 8) ? 4 : (fx & 4) ? 2 : 1);
-            double gateTarget = (fx & 14) && fmod(clock, gateLength) > gateLength * .5 ? 0 : 1;
+            double gateTarget =
+                (fx & 14) && (clock - floor(clock / gateLength) * gateLength) > gateLength * .5 ? 0 : 1;
             v.gate += jlimit(-500 / sr, 500 / sr, gateTarget - v.gate);
             amp *= v.gate * window * jmin(1., (1 - stop) * 10);
             amp *= v.velocity * jmin(1., jmin(v.pos + 1, len - v.pos) / (sample.rate * p[32]));
+            auto &stretch = v.stretch;
+            const bool clean = p[37] > .5 && std::abs(pitch - speed) > 1.e-6;
+            if (!clean || before != v.pos)
+                stretch.hop = 0;
+            if (clean)
+                stretch.advance(sample, v.begin, v.end - v.begin, v.pos, base * pitch, sr);
             for (int c = 0; c < 2; c++) {
                 auto read = [&](double pos) {
                     pos -= len * floor(pos / len);
@@ -179,15 +196,16 @@ struct Engine {
                     float x = sample.at(c, i);
                     return x + float(pos - floor(pos)) * (sample.at(c, jmin(i + 1, v.end - 1)) - x);
                 };
-                float x = read(v.pos);
-                if (p[37] > .5) {
-                    double u = fmod(v.age, .08) / .08, w = .5 - .5 * cos(u * MathConstants<double>::twoPi);
-                    double shift = base * (pitch - speed) * sr * .08;
-                    x = float(w * read(v.pos + (u - .5) * shift) +
-                              (1 - w) * read(v.pos + (u < .5 ? u : u - 1) * shift));
-                }
+                const float x =
+                    clean ? float((1 - stretch.mix) * read(Stretch::inside(stretch.previous, len)) +
+                                  stretch.mix * read(Stretch::inside(stretch.current, len)))
+                          : read(v.pos);
                 v.last[c] = float(amp * x);
                 out[c] += v.last[c];
+            }
+            if (clean) {
+                stretch.previous += base * pitch;
+                stretch.current += base * pitch;
             }
             head = (v.begin + v.pos) / sample.size();
             v.pos += p[37] > .5 ? base * speed : delta;

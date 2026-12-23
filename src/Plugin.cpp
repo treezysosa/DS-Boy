@@ -4,6 +4,7 @@
 #include "Chop.h"
 #include "Controls.h"
 #include "Midi.h"
+#include "Variations.h"
 #include "Effects.h"
 #include "Engine.h"
 #include "State.h"
@@ -14,6 +15,7 @@ struct Processor : AudioProcessor, private Timer {
     AudioProcessorValueTreeState params{*this, nullptr, "DSBoy", layout()};
     std::array<std::atomic<float> *, N> raw{};
     Project model;
+    Variations variations;
     // The message thread owns and retires immutable snapshots. The single audio
     // reader pins one pointer, then rechecks publication before dereferencing.
     std::vector<std::unique_ptr<Project>> snapshots;
@@ -138,6 +140,7 @@ struct Processor : AudioProcessor, private Timer {
         labTime = 0;
         preview.clear();
         audition = -1;
+        variations = {};
         model = {};
         estimate = {};
         regional = false;
@@ -206,6 +209,7 @@ struct Processor : AudioProcessor, private Timer {
                          labTime = 0;
                          preview.clear();
                          audition = -1;
+                         variations = {};
                          model = {};
                          model.sample = sample;
                          estimate = sample->detected;
@@ -349,7 +353,7 @@ struct Processor : AudioProcessor, private Timer {
                     hostBeat = *time;
                     validPosition = true;
                 }
-                if (auto sig = pos->getTimeSignature()) {
+                if (auto sig = pos->getTimeSignature(); sig && sig->numerator > 0 && sig->denominator > 0) {
                     hostNumerator = sig->numerator;
                     hostDenominator = sig->denominator;
                 }

@@ -114,3 +114,9 @@ Plan to add a compatible delay balance, crossfade tap changes, capture release l
 Commit 7759492 adds Delay Mix at the end of the parameter list, crossfades delay taps, blends filter mode transitions, normalizes smoothing by sample rate and captures the envelope level at release. Start and End apply at the next trigger. Input parameters and output samples have finite-value checks. Each channel has an independent one-second clip warning.
 
 [Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51220201291) passed 2/2 CTest targets and installation verification. Checked the archive digest and compact screenshot. See the [panel guide](docs/SOUND_DESIGN.md). Listening tests, CPU profiling and FL Studio automation remain open. The processor reads automation targets once per block. Next is Phase 8 playback, tempo synchronization, CLEAN and variations.
+
+## Phase 8 / Playback and variations
+
+Baseline 42f877d reads host PPQ, transport, meter and tempo and supports chromatic triggering, editable trims and looping. CLEAN blindly overlaps two grains. RANDOM repeats fixed seeds, can leave looping previews active and loses the restore point when the editor closes.
+
+Plan to implement bounded waveform-matched overlap-add on the resident sample, retain separate pitch and playhead clocks, test live and offline timing, improve transport edge cases and add reversible, regenerated variation banks.
