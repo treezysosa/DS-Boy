@@ -122,13 +122,19 @@ struct Engine {
             stop = jmin(1., stop + 1 / (sr * beat));
         else
             stop = 0;
-        for (auto &v : voices) {
+        // Trigger allocation and configure both respect the current voice limit.
+        double transpose = 0;
+        const int limit = int(p[41]);
+        for (int index = 0; index < limit; ++index) {
+            auto &v = voices[index];
             if (v.key < 0 || !s.sample)
                 continue;
             auto &sample = *s.sample;
             double len = v.end - v.begin;
             const double before = v.pos;
-            double pitch = v.ratio * exp2((p[5] + p[6] / 100) / 12.);
+            if (transpose == 0)
+                transpose = exp2((p[5] + p[6] / 100) / 12.);
+            double pitch = v.ratio * transpose;
             double speed = p[7] * (p[34] > .5 ? bpm / s.tempo : 1);
             double dir = ((p[38] > .5) != bool(fx & 1)) ? -1 : 1;
             double base =

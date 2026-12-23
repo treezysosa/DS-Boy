@@ -22,6 +22,35 @@ jobs:
           Copy-Item Skins Output -Recurse
           Copy-Item Skins.png,SkinPicker.png Output
           Copy-Item $app,Sampler.png,Compact.png,Large.png,NoteLab.png,Docked.png,README.md,VALIDATION.md Output
+          Copy-Item docs, "$env:ProgramFiles\DS BOY\Notices" Output -Recurse
+          if (!(Test-Path "$env:ProgramFiles\DS BOY\docs\INTERFACE.md")) {throw 'Missing manual'}
+      - name: Validate installed instrument
+        run: |
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip -OutFile validator.zip
+          if ((Get-FileHash validator.zip).Hash -ne 'c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab') {throw 'Unexpected pluginval archive'}
+          Expand-Archive validator.zip validator
+          & .\validator\pluginval.exe --strictness-level 5 --validate "$env:CommonProgramFiles\VST3\DS BOY.vst3" | Tee-Object Output/pluginval.txt
+          if ($LASTEXITCODE -ne 0) {throw 'VST3 validation failed'}
+      - name: Verify uninstall and component selection
+        run: |
+          $root = "$env:ProgramFiles\DS BOY"
+          $plugin = "$env:CommonProgramFiles\VST3\DS BOY.vst3"
+          $user = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'DS BOY\Presets'
+          New-Item -ItemType Directory -Force $user
+          Set-Content "$user\keep.dsboy" 'user data'
+          Copy-Item tests/tone.wav "$user\keep.wav"
+          function Test-Removal {
+            $result = Start-Process "$root\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
+            if ($result.ExitCode -or (Test-Path "$root\DS BOY.exe") -or (Test-Path $plugin)) {throw 'Removal failed'}
+            if ((Get-Content "$user\keep.dsboy") -ne 'user data' -or (Get-FileHash "$user\keep.wav").Hash -ne (Get-FileHash tests/tone.wav).Hash) {throw 'User data changed'}
+          }
+          Test-Removal
+          foreach ($part in 'vst3','standalone') {
+            $result = Start-Process .\Output\DS-Boy-Setup.exe -ArgumentList "/VERYSILENT /NORESTART /TYPE=custom /COMPONENTS=$part /TASKS=desktopicon" -Wait -PassThru
+            if ($result.ExitCode -or ((Test-Path $plugin) -ne ($part -eq 'vst3')) -or ((Test-Path "$root\DS BOY.exe") -ne ($part -eq 'standalone'))) {throw 'Wrong components'}
+            if ((Test-Path "$env:PUBLIC\Desktop\DS BOY.lnk") -ne ($part -eq 'standalone')) {throw 'Shortcut mismatch'}
+            Test-Removal
+          }
       - uses: actions/upload-artifact@v6
         with:
           name: DS-Boy-x64

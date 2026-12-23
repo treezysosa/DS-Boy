@@ -43,7 +43,9 @@ struct Effects {
         if (remaining && --remaining == 0)
             tap = nextTap;
         validFrames = jmin(validFrames + 1, echo.getNumSamples());
-        float motion = float(.5 + .5 * sin(phase * MathConstants<double>::twoPi));
+        float motion = (p[12] != 0 || (fx & 2048))
+                           ? float(.5 + .5 * sin(phase * MathConstants<double>::twoPi))
+                           : 0.f;
         float cutoff = (fx & 2048) ? 200 + motion * 7000 : p[10] * (1 - p[12] * motion * .95f);
         float g = float(tan(MathConstants<double>::pi * jmin(sr * .45, double(cutoff)) / sr)),
               r = 1 / p[11];

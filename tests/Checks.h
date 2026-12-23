@@ -19,6 +19,7 @@
 #include "NoteLab.h"
 #include "Workspaces.h"
 #include "Skins.h"
+#include "Realtime.h"
 int testInstrument() {
     ScopedJuceInitialiser_GUI runtime;
     AudioFormatManager fm;
@@ -70,6 +71,7 @@ int testInstrument() {
     equal.minimum = .01;
     VERIFY(project.chop(equal));
     VERIFY(project.cuts.size() == 9 && project.cuts[1] == 24000);
+    VERIFY(checkRealtime(project) == 0);
     proc.publish();
     auto capture = [](Component &c, String name) {
         FileOutputStream out(File::getCurrentWorkingDirectory().getChildFile(name + ".png"));

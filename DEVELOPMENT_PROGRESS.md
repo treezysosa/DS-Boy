@@ -186,3 +186,7 @@ Plan to centralize ten palettes per processor, provide live preview with cancell
 Commits 1d4b5ab and 9c19826 add ten color palettes with live preview, cancel, default reset and Random Color on Startup. Each instrument shares one theme manager between the sampler and Note Lab. Appearance preferences persist separately from audio presets. See the [skin guide](docs/SKINS.md).
 
 [Windows Release](https://github.com/treezysosa/DS-Boy/actions/runs/51355899281) passed both CTest targets and installer verification. The first gallery was blank. Flushing drawing before PNG capture fixed it. Verified the new archive checksum and reviewed the gallery. Simultaneous launches in separate processes can still repeat a color. Next is Phase 14 optimization, testing and installation.
+
+## Phase 14 / Windows validation
+
+Baseline c1a7f1c installs both formats unconditionally and tests registration. Plan to reduce per-voice work, exercise two instances across buffer sizes, validate the installed VST3 with pluginval, add optional shortcuts and offline documentation, then test removal and preservation of user files. Physical devices and FL Studio require a Windows workstation.
