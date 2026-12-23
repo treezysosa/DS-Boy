@@ -18,6 +18,7 @@
 #include "WaveExport.h"
 #include "NoteLab.h"
 #include "Workspaces.h"
+#include "Skins.h"
 int testInstrument() {
     ScopedJuceInitialiser_GUI runtime;
     AudioFormatManager fm;
@@ -44,7 +45,8 @@ int testInstrument() {
         VERIFY(b.getMagnitude(0, 8192) > .02);
         std::cout << "Decoded " << ext << std::endl;
     }
-    Processor proc;
+    TemporaryFile appearance(".xml");
+    Processor proc(appearance.getFile());
     proc.prepareToPlay(48000, 512);
     auto editor = std::unique_ptr<AudioProcessorEditor>(proc.createEditor());
     editor->setSize(1080, 720);
@@ -102,6 +104,8 @@ int testInstrument() {
     VERIFY(capture(*editor, "Sampler"));
     Lab lab(proc);
     VERIFY(capture(lab, "NoteLab"));
+    VERIFY(checkSkins(proc, static_cast<Editor &>(*editor), lab) == 0);
+    proc.prepareToPlay(48000, 512);
     auto &hostEditor = static_cast<Editor &>(*editor);
     hostEditor.showLab(true);
     VERIFY(capture(*proc.workspace, "Docked"));

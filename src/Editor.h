@@ -1,5 +1,7 @@
 struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Timer {
-    Skin skin;
+    Skin skin{p.theme, *this};
+    SkinButton appearance{p.theme};
+    SkinPicker picker{p.theme};
     int version = -1;
     TextButton chopSetup{"CHOP SETUP"};
     Slider milliseconds;
@@ -190,6 +192,9 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
 #include "TempoControls.h"
     Editor(Processor &proc) : AudioProcessorEditor(proc), Surface(proc), wave(proc) {
         setLookAndFeel(&skin);
+        addAndMakeVisible(appearance);
+        addChildComponent(picker);
+        appearance.onClick = [this] { picker.open(); };
         addAndMakeVisible(wave);
         addAndMakeVisible(tapButton);
         tapButton.onClick = [this] { tapAt(Time::getMillisecondCounterHiRes()); };
@@ -221,7 +226,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             auto *b = buttons.add(new TextButton(name));
             addAndMakeVisible(b);
             if (i == 0 || i == 1 || i == 10 || i == 11) {
-                b->setColour(TextButton::buttonColourId, i < 2 ? mint : violet);
+                b->getProperties().set("accent", i < 2 ? 1 : 2);
                 b->setColour(TextButton::textColourOffId, ink);
             }
             if ((i >= 4 && i <= 8) || (i >= 18 && i <= 20)) {
@@ -236,6 +241,10 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             auto *d = dials.add(new Slider);
             addAndMakeVisible(d);
             d->setName(controls[i].id);
+            int section = 0;
+            while (section < 6 && i >= starts[section + 1])
+                ++section;
+            d->getProperties().set("accent", i == delayMix ? 4 : section);
             d->setSliderStyle(i >= 28 && i <= 31 ? Slider::LinearVertical
                                                  : Slider::RotaryHorizontalVerticalDrag);
             d->setTextBoxStyle(Slider::TextBoxBelow, false, 65, 16);
@@ -295,6 +304,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         startTimerHz(25);
     }
     ~Editor() override {
+        picker.dismiss();
         if (key >= 0)
             p.send({key, 0});
         stopTimer();
@@ -377,7 +387,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                              "Collect sample into Documents",
                              "MIDI Learn / mappings",
                              "Note Lab / dock inside sampler",
-                             "Note Lab / centre floating window"};
+                             "Note Lab / centre floating window",
+                             "Color skins"};
         menu(this, items, [this](int n) {
             if (n <= 4) {
                 wave.snap = n == 4 ? 1 : n;
@@ -407,7 +418,10 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                 tail = !tail;
             else if (n == 28)
                 channels = 3 - channels;
-            else if (n == 31 || n == 32) {
+            else if (n == 33) {
+                picker.open();
+                return;
+            } else if (n == 31 || n == 32) {
                 showLab(n == 31, n == 32);
             } else if (n == 30) {
                 controllerMenu();
@@ -535,6 +549,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
     }
     static constexpr int starts[] = {0, 5, 10, 15, 19, 24, 28, 33};
     void resized() override {
+        appearance.setBounds(203, 24, 151, 32);
+        picker.setBounds(getLocalBounds());
         if (p.workspace && p.workspace->host.getComponent() == this)
             p.workspace->fitEditor();
         if (version >= 0) {
@@ -627,7 +643,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         key = -1;
     }
     void paint(Graphics &g) override {
-        ColourGradient metal(muted, 0, 0, panel, 0, float(getHeight()), false);
+        ColourGradient metal(muted.interpolatedWith(p.theme.current().primary, .45f), 0, 0, panel, 0,
+                             float(getHeight()), false);
         metal.addColour(.07, Colour(0xff495668));
         metal.addColour(.92, Colour(0xff354152));
         g.setGradientFill(metal);
@@ -643,12 +660,11 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                 g.drawLine(float(x - 2), float(y + 1), float(x + 2), float(y - 1), 1.5f);
             }
         for (int y : {27, 41}) {
-            g.setColour(mint);
+            g.setColour(p.theme.current().primary);
             g.drawRoundedRectangle(33.f, float(y), 25.f, 11.f, 2.f, 2.f);
         }
         label(g, {63, 16, 134, 48}, "DS BOY", paper, 32);
-        label(g, {195, 20, 163, 40}, "SAMPLE STATION", mint, 14);
-        label(g, {375, 20, getWidth() - 720, 40}, p.loadingMessage(), violet, 15);
+        label(g, {375, 20, getWidth() - 720, 40}, p.loadingMessage(), p.theme.current().secondary, 15);
         label(g, {getWidth() - 340, 20, 180, 40},
               String(p.hasHostTempo ? "DAW BPM   " : "FALLBACK   ") + String(p.tempo.load(), 1), paper, 17);
         for (int c = 0; c < 2; c++) {
@@ -656,7 +672,9 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             label(g, {getWidth() - 164, 26 + c * 13, 14, 13}, c ? "R" : "L", muted, 11);
             for (int seg = 0; seg < 24; seg++) {
                 float db = Decibels::gainToDecibels(v);
-                auto colour = seg == 23 ? Colours::red : seg >= 20 ? Colours::orange : mint;
+                auto colour = seg == 23   ? Colours::red
+                              : seg >= 20 ? Colours::orange
+                                          : p.theme.current().primary;
                 box(g, {getWidth() - 146 + seg * 5, 29 + c * 13, 4, 8},
                     (db >= -46 + 2 * seg || (seg == 23 && p.clipped[c].load())) ? colour : ink, 1);
             }
@@ -692,11 +710,11 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             auto r = deck.withX(deck.getX() + k * w).withWidth(w).reduced(2);
             box(g, r, ink, 7);
             box(g, r.reduced(1), panel, 6);
-            auto accent = k % 2 ? mint : violet;
+            auto accent = p.theme.current().accent(k);
             box(g, {r.getX() + 10, r.getY() + 11, 5, 5}, accent, 2);
             g.setColour(ink);
             g.drawHorizontalLine(r.getY() + 24, float(r.getX() + 4), float(r.getRight() - 4));
-            label(g, r.removeFromTop(25), titles[k], k % 2 ? mint : violet, 14);
+            label(g, r.removeFromTop(25), titles[k], p.theme.current().accent(k), 14);
         }
         for (int i = 0; i < dials.size(); i++)
             label(g, dials[i]->getBounds().translated(0, -15).withHeight(15), dials[i]->getName(), paper,
@@ -722,7 +740,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                    : p.render == failedWave    ? String("WAV failed / check disk space and permissions")
                    : p.render == badTarget     ? String("Choose a new WAV name and valid slice")
                                                : feedback),
-              mint);
+              p.theme.current().primary);
         for (int pass : {1, -1})
             for (int i = 60; i < 96; i++) {
                 int n = mapping(i);
@@ -732,11 +750,12 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                 bool on = (full || n > 0) ? (p.keys.load() & (1ULL << (i - 60))) != 0
                                           : (p.fx & (1 << (-n - 1))) != 0;
                 bool mapped = full || n < 0 || n + p.model.bank * 21 < int(p.model.cuts.size());
-                Colour face = on ? mint : n < 0 ? ink : mapped ? paper : muted;
+                Colour face = on ? p.theme.current().primary : n < 0 ? ink : mapped ? paper : muted;
                 box(g, r, face.darker(.45f), 4);
                 box(g, r.withTrimmedBottom(4), face, 4);
                 if (n < 0) {
-                    box(g, {r.getX() + 4, r.getY() + 5, r.getWidth() - 8, 3}, on ? ink : violet, 1);
+                    box(g, {r.getX() + 4, r.getY() + 5, r.getWidth() - 8, 3},
+                        on ? ink : p.theme.current().accent(i), 1);
                 }
                 String caption = full     ? MidiMessage::getMidiNoteName(i, true, true, 5)
                                  : n < 0  ? String(effects[-n - 1])

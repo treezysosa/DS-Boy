@@ -23,7 +23,7 @@ juce_add_plugin(DSBoy COMPANY_NAME "Treezy" PLUGIN_MANUFACTURER_CODE Trzy PLUGIN
 target_sources(DSBoy PRIVATE src/Plugin.cpp
     src/Base.h src/SampleLoader.h src/Analysis.h src/Tempo.h src/TempoControls.h src/Chop.h
     src/Controls.h src/Midi.h src/Effects.h src/Engine.h src/State.h src/Export.h
-    src/Theme.h src/Wave.h src/Lab.h src/LabWindow.h src/Presets.h src/Editor.h)
+    src/Palette.h src/SkinPicker.h src/Theme.h src/Wave.h src/Lab.h src/LabWindow.h src/Presets.h src/Editor.h)
 target_compile_features(DSBoy PRIVATE cxx_std_17)
 target_compile_options(DSBoy PRIVATE /utf-8)
 target_compile_definitions(DSBoy PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0

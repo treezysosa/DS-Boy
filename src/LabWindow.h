@@ -46,7 +46,7 @@ struct LabWindow final : DocumentWindow {
 // One panel per processor. Neither the host editor nor the floating peer owns it.
 struct LabWorkspace final : Component, private ComponentListener, private Timer {
     Processor &processor;
-    Skin skin;
+    Skin skin{processor.theme, *this};
     Lab lab;
     TextButton switchView{"DOCK"}, back{"SAMPLER"};
     Component::SafePointer<Component> host;
@@ -172,7 +172,7 @@ struct LabWorkspace final : Component, private ComponentListener, private Timer 
         auto r = getLocalBounds().removeFromTop(44);
         box(g, r, panel, 0);
         r = r.reduced(10, 6);
-        label(g, r.removeFromLeft(115), "NOTE LAB", mint, 19);
+        label(g, r.removeFromLeft(115), "NOTE LAB", processor.theme.current().primary, 19);
         r.removeFromRight(docked ? 182 : 86);
         auto &p = processor;
         label(g, r.removeFromRight(196),
@@ -185,14 +185,14 @@ struct LabWorkspace final : Component, private ComponentListener, private Timer 
         r = r.reduced(6, 2);
         if (!s || s->peaks.empty() || r.isEmpty())
             return;
-        g.setColour(violet);
+        g.setColour(processor.theme.current().secondary);
         for (int i = 0; i < r.getWidth(); ++i) {
             const auto peak = s->peaks[size_t(i) * s->peaks.size() / size_t(r.getWidth())];
             const auto height = jlimit(1, r.getHeight(), int(jmin(1.f, peak) * r.getHeight()));
             g.fillRect(r.getX() + i, r.getCentreY() - height / 2, 1, height);
         }
         auto pos = p.playing ? p.labTime.load() / s->duration() : double(p.head.load());
-        g.setColour(mint);
+        g.setColour(processor.theme.current().primary);
         g.fillRect(r.getX() + int(jlimit(0., 1., pos) * (r.getWidth() - 1)), r.getY(), 2, r.getHeight());
     }
 };

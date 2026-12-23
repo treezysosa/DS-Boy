@@ -1,5 +1,4 @@
-const Colour ink(0xff10141e), panel(0xff252c39), mint(0xff56f5cf), violet(0xffb39aff), paper(0xffe1e9f5),
-    muted(0xff98aac3);
+const Colour ink(0xff10141e), panel(0xff252c39), paper(0xffe1e9f5), muted(0xff98aac3);
 using Rect = Rectangle<int>;
 void box(Graphics &g, Rect r, Colour c, float radius = 5) {
     g.setColour(c);
@@ -39,14 +38,27 @@ struct Surface {
                         });
     }
 };
-struct Skin : LookAndFeel_V4 {
-    Skin() {
+struct Skin : LookAndFeel_V4, private ChangeListener {
+    ThemeManager &theme;
+    Component &root;
+    Skin(ThemeManager &manager, Component &view) : theme(manager), root(view) {
+        theme.addChangeListener(this);
+        update();
+    }
+    ~Skin() override { theme.removeChangeListener(this); }
+    void changeListenerCallback(ChangeBroadcaster *) override {
+        update();
+        root.repaint();
+    }
+    void update() {
         setColour(TextButton::buttonColourId, panel);
-        setColour(TextButton::buttonOnColourId, mint);
+        setColour(TextButton::buttonOnColourId, theme.current().primary);
         setColour(TextButton::textColourOnId, ink);
         setColour(Slider::textBoxOutlineColourId, Colours::transparentBlack);
         setColour(ComboBox::backgroundColourId, ink);
-        setColour(ComboBox::outlineColourId, panel);
+        setColour(ComboBox::outlineColourId, theme.current().secondary.withAlpha(.32f));
+        setColour(ComboBox::arrowColourId, theme.current().primary);
+        setColour(Slider::thumbColourId, theme.current().primary);
     }
     void drawButtonText(Graphics &g, TextButton &button, bool hover, bool down) override {
         auto text = button.getButtonText();
@@ -55,7 +67,7 @@ struct Skin : LookAndFeel_V4 {
             return;
         }
         auto centre = button.getLocalBounds().getCentre();
-        g.setColour(down ? mint : paper);
+        g.setColour(down ? theme.current().primary : paper);
         g.fillRect(centre.x - 4, centre.y - 1, 8, 2);
         if (text == "+")
             g.fillRect(centre.x - 1, centre.y - 4, 2, 8);
@@ -64,7 +76,8 @@ struct Skin : LookAndFeel_V4 {
                               bool down) override {
         auto r = b.getLocalBounds().toFloat().reduced(1);
         bool lit = b.getToggleState();
-        auto c = lit ? mint : background;
+        const int role = int(b.getProperties().getWithDefault("accent", 0));
+        auto c = lit ? theme.current().primary : role ? theme.current().accent(role - 1) : background;
         if (hover)
             c = c.brighter(.12f);
         g.setColour(ink);
@@ -72,14 +85,16 @@ struct Skin : LookAndFeel_V4 {
         g.setGradientFill(
             ColourGradient(c.brighter(.08f), 0, 0, c.darker(down ? .45f : .14f), 0, r.getHeight(), false));
         g.fillRoundedRectangle(r, 5);
-        g.setColour(hover || b.hasKeyboardFocus(false) ? mint : lit ? paper : muted.withAlpha(.27f));
+        g.setColour(hover || b.hasKeyboardFocus(false) ? theme.current().primary
+                    : lit                              ? paper
+                                                       : theme.current().secondary.withAlpha(.32f));
         g.drawRoundedRectangle(r, 5, 1);
     }
     void drawLinearSlider(Graphics &g, int x, int y, int w, int h, float pos, float, float,
                           Slider::SliderStyle, Slider &) override {
         int mid = x + w / 2;
         box(g, {mid - 4, y, 8, h}, ink, 3);
-        box(g, {mid - 2, int(pos), 4, jmax(0, y + h - int(pos))}, mint, 2);
+        box(g, {mid - 2, int(pos), 4, jmax(0, y + h - int(pos))}, theme.current().primary, 2);
         for (int i = 0; i <= 8; i++) {
             g.setColour(muted.withAlpha(.6f));
             g.fillRect(mid - 14, y + h * i / 8, i % 4 == 0 ? 8 : 4, 1);
@@ -89,7 +104,8 @@ struct Skin : LookAndFeel_V4 {
         box(g, {mid - 9, int(pos) - 1, 18, 2}, panel, 0);
     }
     void drawRotarySlider(Graphics &g, int x, int y, int w, int h, float v, float a, float b,
-                          Slider &) override {
+                          Slider &slider) override {
+        const auto dial = theme.current().accent(int(slider.getProperties().getWithDefault("accent", 0)));
         auto r = Rect(x, y, w, h).toFloat().reduced(4);
         auto centre = r.getCentre();
         float rad = jmin(34.f, jmin(r.getWidth(), r.getHeight()) * .5f);
@@ -103,8 +119,8 @@ struct Skin : LookAndFeel_V4 {
         };
         float angle = a + (b - a) * v;
         ring(b, ink, 3);
-        ring(angle, mint.withAlpha(.16f), 6);
-        ring(angle, mint, 2);
+        ring(angle, dial.withAlpha(.16f), 6);
+        ring(angle, dial, 2);
         auto face = Rectangle<float>(2 * rad - 6, 2 * rad - 6).withCentre(centre);
         g.setColour(ink);
         g.fillEllipse(face.translated(0, 2));

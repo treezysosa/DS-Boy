@@ -1,4 +1,5 @@
 #include "Base.h"
+#include "Palette.h"
 #include "Analysis.h"
 #include "SampleLoader.h"
 #include "Chop.h"
@@ -16,6 +17,7 @@ struct LabWorkspace;
 struct Processor : AudioProcessor, private Timer {
     AudioProcessorValueTreeState params{*this, nullptr, "DSBoy", layout()};
     std::array<std::atomic<float> *, N> raw{};
+    ThemeManager theme;
     Project model;
     std::shared_ptr<LabWorkspace> workspace;
     void releaseWorkspace();
@@ -53,7 +55,9 @@ struct Processor : AudioProcessor, private Timer {
     CriticalSection lock;
     std::function<void()> pending;
     ValueTree restored;
-    Processor() : AudioProcessor(BusesProperties().withOutput("Stereo", AudioChannelSet::stereo(), true)) {
+    explicit Processor(File appearance = ThemeManager::preferences())
+        : AudioProcessor(BusesProperties().withOutput("Stereo", AudioChannelSet::stereo(), true)),
+          theme(appearance) {
         for (int i = 0; i < N; i++)
             raw[i] = params.getRawParameterValue(controls[i].id);
         publish();
@@ -648,6 +652,7 @@ AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new Processor; }
 #include "Lab.h"
 #include "LabWindow.h"
 #include "PresetFiles.h"
+#include "SkinPicker.h"
 #include "Editor.h"
 #if DS_CHECKS
 #include "../tests/Checks.h"

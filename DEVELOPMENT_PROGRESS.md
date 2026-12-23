@@ -174,3 +174,9 @@ Plan to move the workspace lifetime to the processor, reparent one Lab between a
 Commit 5feb969 retains a shared Note Lab through sampler editor recreation, adds docking and floating, saves logical window bounds and handles unavailable displays. The header shows the shared file, waveform and tempos. The sampler follows Note Lab playback. See the [window guide](docs/WINDOWS.md).
 
 [Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51352784558) passed both CTest targets and installation verification. Verified the archive checksum and reviewed the docked view. Main editor placement is host-controlled. Physical mixed-DPI monitor changes and FL Studio wrapper behavior remain untested. Next is Phase 13 color skins.
+
+## Phase 13 / Ten color skins
+
+Baseline 4266e9a uses global aqua and violet constants, fixed button colors and a precolored FFT image. There is no preference storage or skin selector.
+
+Plan to centralize ten palettes per processor, provide live preview with cancellation, persist manual and random startup settings independently of project state, recolor both workspaces and test layout, audio, MIDI, state and instance isolation on Windows.

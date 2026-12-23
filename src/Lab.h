@@ -52,9 +52,10 @@ struct Lab : Component, Surface, private Timer {
         t.setProperty("labSound", p.sound.load(), nullptr);
         t.setProperty("labLoop", p.labLoop.load(), nullptr);
     }
-    Skin skin;
+    Skin skin{p.theme, *this};
     Image display;
     double renderedGain = 0;
+    int renderedTheme = -1;
     OwnedArray<TextButton> buttons;
     ~Lab() override { setLookAndFeel(nullptr); }
     Lab(Processor &proc) : Surface(proc) {
@@ -82,8 +83,10 @@ struct Lab : Component, Surface, private Timer {
                      save();
                  });
         };
-        for (int index : {0, 3, 8, 11})
-            buttons[index]->setColour(TextButton::buttonColourId, index == 0 || index == 3 ? mint : violet);
+        for (int index : {0, 3, 8, 11}) {
+            buttons[index]->getProperties().set("accent", index == 0 || index == 3 ? 1 : 2);
+            buttons[index]->setColour(TextButton::textColourOffId, ink);
+        }
         buttons[11]->addMouseListener(this, false);
         recall();
         startTimerHz(24);
@@ -273,16 +276,20 @@ struct Lab : Component, Surface, private Timer {
         }
         int w = getWidth();
         g.setImageResamplingQuality(Graphics::lowResamplingQuality);
-        if (!display.isValid() || renderedGain != gain) {
+        if (!display.isValid() || renderedGain != gain || renderedTheme != p.theme.active) {
             display = s->spectrum.createCopy();
             renderedGain = gain;
-            if (gain != 1) {
+            renderedTheme = p.theme.active;
+            if (display.isValid()) {
+                std::array<Colour, 256> lut;
+                for (int i = 0; i < 256; ++i)
+                    lut[i] = p.theme.current().heat(jmin(1.f, float(i * gain / 255.)));
                 Image::BitmapData pixels(display, Image::BitmapData::readWrite);
-                for (int row = 0; row < pixels.height; row++)
-                    for (int col = 0; col < pixels.width; col++) {
+                for (int row = 0; row < pixels.height; ++row)
+                    for (int col = 0; col < pixels.width; ++col) {
                         auto value = pixels.getPixelColour(col, row);
-                        pixels.setPixelColour(
-                            col, row, value.withBrightness(jmin(1.f, value.getBrightness() * float(gain))));
+                        pixels.setPixelColour(col, row,
+                                              lut[size_t(roundToInt(255 * value.getBrightness()))]);
                     }
             }
         }
@@ -294,10 +301,10 @@ struct Lab : Component, Surface, private Timer {
             int row = y(k) + h();
             box(g, {0, row, 59, h() / rows}, black ? panel : paper, 0);
             if (k % 12 == 0) {
-                box(g, {1, row - 7, 40, 13}, mint, 1);
+                box(g, {1, row - 7, 40, 13}, p.theme.current().primary, 1);
                 label(g, {0, row - 7, 40, 13}, MidiMessage::getMidiNoteName(k, true, true, 5), ink, 11);
                 label(g, {0, y(k) - 6, 58, 12}, String(int(MidiMessage::getMidiNoteInHertz(k))) + " Hz",
-                      mint, 11);
+                      p.theme.current().primary, 11);
             }
             g.setColour(black ? panel : Colour(0xff303747));
             g.fillRect(60, row, w - 60, h() / rows - 1);
@@ -322,8 +329,9 @@ struct Lab : Component, Surface, private Timer {
                     g.drawVerticalLine(x(t + step * sub / division), float(top() + h()),
                                        float(top() + 2 * h()));
             }
-            g.setColour(int(round((t - p.model.offset) / step)) % beats == 0 ? mint.withAlpha(.55f)
-                                                                             : muted.withAlpha(.4f));
+            g.setColour(int(round((t - p.model.offset) / step)) % beats == 0
+                            ? p.theme.current().primary.withAlpha(.55f)
+                            : muted.withAlpha(.4f));
             g.drawVerticalLine(col, 94.f, float(top() + 2 * h()));
             if (x(t + step) - col > 40 || int(round((t - p.model.offset) / step)) % 8 == 0)
                 label(g, {col, 72, 48, 20}, String(t, 2), muted, 11);
@@ -332,14 +340,15 @@ struct Lab : Component, Surface, private Timer {
         for (auto n : p.model.notes) {
             if (n.key >= base && n.key < base + rows)
                 box(g, rect(n),
-                    p.playing && now >= n.start && now < n.start + n.length ? violet
-                    : chosen(i)                                             ? paper
-                    : n.confidence < .8 ? Colours::orange
-                                        : mint.withAlpha(.3f + .7f * n.velocity / 127.f),
+                    p.playing && now >= n.start && now < n.start + n.length ? p.theme.current().secondary
+                    : chosen(i)                                             ? p.theme.current().highlight
+                    : n.confidence < .8
+                        ? Colours::orange
+                        : p.theme.current().primary.withAlpha(.3f + .7f * n.velocity / 127.f),
                     2);
             ++i;
         }
-        g.setColour(violet);
+        g.setColour(p.theme.current().secondary);
         g.drawVerticalLine(x(now), 94.f, float(top() + 2 * h()));
         String detail =
             String(int(p.model.notes.size())) + " NOTES    /    " + String(p.model.tempo, 1) + " BPM";

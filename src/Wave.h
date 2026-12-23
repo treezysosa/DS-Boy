@@ -154,7 +154,8 @@ struct Wave : Component {
             g.drawHorizontalLine(h * i / 8, 0, float(w));
         }
         if (!m.sample) {
-            label(g, getLocalBounds().translated(0, -12), "DROP A SAMPLE OR PRESS LOAD", mint, 20);
+            label(g, getLocalBounds().translated(0, -12), "DROP A SAMPLE OR PRESS LOAD",
+                  p.theme.current().primary, 20);
             label(g, getLocalBounds().translated(0, 14), "WAV     AIFF     MP3     FLAC     OGG", muted,
                   13);
             return;
@@ -163,7 +164,7 @@ struct Wave : Component {
         auto &cuts = m.cuts;
         selected = jlimit(0, int(cuts.size()) - 2, selected);
         int left = x(cuts[selected]), right = x(cuts[selected + 1]);
-        g.setColour(mint.withAlpha(.1f));
+        g.setColour(p.theme.current().primary.withAlpha(.1f));
         g.fillRect(left, 0, right - left, h);
         int previous = -60;
         for (double t = m.offset; t < s.duration(); t += 60 / m.tempo) {
@@ -183,7 +184,7 @@ struct Wave : Component {
         for (int i = 0; i < w; i++) {
             auto level = envelope[i];
             float mid = h * .5f;
-            g.setColour(i >= left && i < right ? mint : violet);
+            g.setColour(i >= left && i < right ? p.theme.current().primary : p.theme.current().secondary);
             g.drawVerticalLine(i, mid - jlimit(-1.f, 1.f, level.getEnd()) * h * .37f,
                                mid - jlimit(-1.f, 1.f, level.getStart()) * h * .37f + 1);
         }
@@ -197,7 +198,8 @@ struct Wave : Component {
                 continue;
             if (k >= w)
                 break;
-            auto colour = i == selected ? mint : muted;
+            auto colour = i == selected ? p.theme.current().primary
+                                        : p.theme.current().secondary.interpolatedWith(muted, .45f);
             g.setColour(colour);
             g.drawVerticalLine(k, 0, float(h));
             if (k - previous >= 36 || i == selected) {
@@ -221,7 +223,7 @@ struct Wave : Component {
         }
         if (p.playing || p.previewing || p.soundingKey.load() >= 0) {
             int play = x(p.playing ? int(p.labTime.load() * s.rate) : int(p.head * s.size()));
-            g.setColour(paper);
+            g.setColour(p.theme.current().highlight);
             g.fillRect(play, 0, 2, h);
             g.fillRect(play - 3, 0, 8, 5);
         }
