@@ -45,10 +45,22 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
     double minimum = .04, maximum = 0, previousTap = 0;
     float threshold = .08f;
     Rect keyboard, deck;
+    TextButton listen{"PREVIEW"}, cancelExport{"CANCEL WAV"};
 #include "Presets.h"
     Editor(Processor &proc) : AudioProcessorEditor(proc), Surface(proc), wave(proc) {
         setLookAndFeel(&skin);
         addAndMakeVisible(wave);
+        addAndMakeVisible(listen);
+        listen.onClick = [this] {
+            if (p.model.sample)
+                p.send({-2, 1});
+        };
+        addAndMakeVisible(cancelExport);
+        cancelExport.onClick = [this] {
+            if (p.render >= 0)
+                p.cancel = true;
+        };
+        cancelExport.setVisible(false);
         StringArray names = {"LOAD",     "AUTO CHOP",  "FIND BPM", "EDIT",        "FULL",
                              "SYNC",     "LOOP",       "TRIPLET",  "CLEAN",       "RANDOM",
                              "NOTE LAB", "EXPORT WAV", "PRESETS",  "SETTINGS",    "UNDO",
@@ -151,11 +163,24 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         buttons[15]->setEnabled(!wave.redo.empty());
         buttons[16]->setEnabled(p.model.bank > 0);
         buttons[17]->setEnabled((p.model.bank + 1) * 21 < int(p.model.cuts.size()) - 1);
-        buttons[24]->setEnabled(p.progress >= 0 || p.render >= 0);
+        buttons[24]->setEnabled(p.progress >= 0);
+        buttons[2]->setEnabled(s && p.progress < 0);
+        buttons[22]->setEnabled(s || p.progress >= 0 || p.missing.isNotEmpty());
+        buttons[0]->setButtonText(p.missing.isEmpty() ? "LOAD" : "LOCATE");
+        listen.setEnabled(s != nullptr);
+        listen.setToggleState(p.previewing, dontSendNotification);
+        cancelExport.setVisible(p.render >= 0);
         repaint();
     }
-    bool isInterestedInFileDrag(const StringArray &files) override { return !files.isEmpty(); }
-    void filesDropped(const StringArray &files, int, int) override { open(File(files[0])); }
+    bool isInterestedInFileDrag(const StringArray &files) override {
+        return files.size() == 1 && supportedAudio(File(files[0]));
+    }
+    void filesDropped(const StringArray &files, int, int) override {
+        if (isInterestedInFileDrag(files))
+            open(File(files[0]));
+        else
+            p.status = "Drop one supported audio file";
+    }
     void open(File f) { p.load(f, p.missing.isEmpty() ? ValueTree() : p.params.copyState()); }
     void settings() {
         StringArray items = {"Snap / free",
@@ -223,14 +248,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                 p.learn = true;
                 p.status = "Move a MIDI controller";
             } else if (n == 29 && p.model.sample) {
-                auto f = p.model.sample->file;
-                auto folder =
-                    File::getSpecialLocation(File::userDocumentsDirectory).getChildFile("DS BOY/Samples");
-                auto dest = folder.getChildFile(f.getFileName()).getNonexistentSibling();
-                if (folder.createDirectory().wasOk() && f.copyFileTo(dest))
-                    p.load(dest, p.params.copyState());
-                else
-                    p.status = "Could not collect sample";
+                p.collect();
             }
             storeUI();
         });
@@ -249,7 +267,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                     auto v = p.values();
                     auto *owner = &p;
                     int index = n == 2 ? wave.selected : -2, hz = rate, depth = bits, mask = p.fx;
-                    if (n != 3 && s.sample->file == f.withFileExtension("wav")) {
+                    if (n != 3 && (s.sample->file == f.withFileExtension("wav") ||
+                                   s.sourceFile() == f.withFileExtension("wav"))) {
                         p.status = "Choose a new file to preserve the source";
                         return;
                     }
@@ -288,7 +307,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         auto &m = p.model;
         auto s = m.sample;
         if (i == 0)
-            choose(this, "Load audio", "*.wav;*.aif;*.aiff;*.ogg;*.flac;*.mp3", false,
+            choose(this, "Load audio", "*.wav;*.wave;*.aif;*.aiff;*.ogg;*.flac;*.mp3", false,
                    [this](File f) { open(f); });
         if (i == 3) {
             wave.edit = !wave.edit;
@@ -312,12 +331,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         }
         if (i == 22)
             p.clear();
-        if (i == 24) {
-            p.cancel = true;
-            ++p.generation;
-            p.progress = -1;
-            p.status = "Cancelled";
-        }
+        if (i == 24 && p.progress >= 0)
+            p.cancelLoad();
         if (!s)
             return;
         wave.selected = jlimit(0, int(m.cuts.size()) - 2, wave.selected);
@@ -334,7 +349,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             p.publish();
         }
         if (i == 2)
-            p.load(s->file, p.params.copyState());
+            p.findTempo();
         if (i == 9)
             randomise();
         if (i == 14 || i == 15)
@@ -344,30 +359,32 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             p.publish();
         }
         if (i == 23)
-            menu(
-                this,
-                {"Accept estimate", "Half estimate", "Double estimate", "Tap tempo",
-                 "First beat = selected start", "Analyze selection"},
-                [this, s](int n) {
-                    auto &project = p.model;
-                    if (project.sample != s)
-                        return;
-                    if (n <= 3 && s->bpm > 0)
-                        sampleTempo.setValue(s->bpm * (n == 1 ? 1 : n == 2 ? .5 : 2), sendNotificationSync);
-                    if (n == 4) {
-                        double now = Time::getMillisecondCounterHiRes();
-                        if (now - previousTap < 2500)
-                            sampleTempo.setValue(60000 / (now - previousTap), sendNotificationSync);
-                        previousTap = now;
-                    }
-                    int k = jlimit(0, int(project.cuts.size()) - 2, wave.selected);
-                    if (n == 5) {
-                        project.offset = project.cuts[k] / s->rate;
-                        p.publish();
-                    }
-                    if (n == 6)
-                        p.load(s->file, p.params.copyState(), project.cuts[k], project.cuts[k + 1]);
-                });
+            menu(this,
+                 {"Accept estimate", "Half estimate", "Double estimate", "Tap tempo",
+                  "First beat = selected start", "Analyze selection"},
+                 [this, s](int n) {
+                     auto &project = p.model;
+                     if (project.sample != s)
+                         return;
+                     if (n <= 3 && p.estimate.bpm > 0)
+                         sampleTempo.setValue(p.estimate.bpm * (n == 1   ? 1
+                                                                : n == 2 ? .5
+                                                                         : 2),
+                                              sendNotificationSync);
+                     if (n == 4) {
+                         double now = Time::getMillisecondCounterHiRes();
+                         if (now - previousTap < 2500)
+                             sampleTempo.setValue(60000 / (now - previousTap), sendNotificationSync);
+                         previousTap = now;
+                     }
+                     int k = jlimit(0, int(project.cuts.size()) - 2, wave.selected);
+                     if (n == 5) {
+                         project.offset = project.cuts[k] / s->rate;
+                         p.publish();
+                     }
+                     if (n == 6)
+                         p.findTempo(project.cuts[k], project.cuts[k + 1]);
+                 });
     }
     static constexpr int starts[] = {0, 5, 10, 15, 19, 24, 28, 33};
     void resized() override {
@@ -381,7 +398,9 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         int w = row.getWidth() / 14;
         for (int i = 0; i < 14; i++)
             buttons[i]->setBounds(row.removeFromLeft(w).reduced(2));
-        r.removeFromTop(31);
+        auto info = r.removeFromTop(31);
+        listen.setBounds(info.removeFromLeft(104).reduced(2));
+        cancelExport.setBounds(info.removeFromRight(112).reduced(2));
         wave.setBounds(r.removeFromTop(getHeight() / 4));
         row = r.removeFromTop(36);
         w = row.getWidth() / 11;
@@ -463,8 +482,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         }
         label(g, {63, 16, 134, 48}, "DS BOY", paper, 32);
         label(g, {195, 20, 163, 40}, "SAMPLE STATION", mint, 14);
-        label(g, {375, 20, getWidth() - 720, 40},
-              p.progress >= 0 ? "Analyzing " + String(p.progress.load()) + "%" : p.status, violet, 15);
+        label(g, {375, 20, getWidth() - 720, 40}, p.loadingMessage(), violet, 15);
         label(g, {getWidth() - 340, 20, 180, 40}, "DAW BPM   " + String(p.tempo.load(), 1), paper, 17);
         for (int c = 0; c < 2; c++) {
             float v = p.meter[c];
@@ -478,14 +496,14 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         }
         auto s = p.model.sample;
         if (s)
-            label(g, {22, 109, getWidth() - 44, 26},
+            label(g, {130, 109, getWidth() - 268, 26},
                   s->file.getFileName() + "    /    " + String(s->duration(), 2) + " s    /    " +
                       String(int(s->rate)) + " Hz    /    " + String(s->data.getNumChannels()) +
                       " ch    /    " + String(int(p.model.cuts.size()) - 1) + " slices    /    " +
                       String(s->duration() * p.model.tempo / (60 * beats), 2) + " bars",
                   paper);
         else
-            label(g, {22, 109, getWidth() - 44, 26}, "SAMPLER READY", muted, 12);
+            label(g, {130, 109, getWidth() - 268, 26}, "SAMPLER READY", muted, 12);
         int j = 0;
         for (auto *d : {&sampleTempo, &bars, &slices})
             label(g, d->getBounds().translated(0, 25).withHeight(20),

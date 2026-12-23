@@ -47,3 +47,9 @@ Current phase 2 implemented at d34280a. [Windows Release build](https://github.c
 * Verified control bounds, 150% snapshot dimensions at four editor sizes, zoom, EDIT state, two-way Volume binding and MIDI feedback. Windows screenshots revealed small stepper symbols being truncated. The compact view now draws them directly.
 * The expanded playback test caught residual audio after All Sound Off in run 51211555883. Explicit sampler panic now clears filter and held samples and invalidates delay history in constant time. Both the original timing assertion and the new silence test passed.
 * Remaining validation includes real FL Studio interaction, physical monitor scaling changes, automation across the full control set and visual review with representative music. Skin selection remains Phase 13. Phase 3 will focus on asynchronous sample loading, replacement, cancellation and large-file behavior.
+
+## Phase 3 / Sample loading and management
+
+Baseline 6052070 decodes five formats in chunks and publishes the analyzed sample to both editors. Audit found generic errors, left-only pitch analysis, shared cancellation for export and loading, synchronous collection, and state replacement during reanalysis.
+
+Plan: separate import and export controls, add full-source preview and staged feedback, improve stereo and large-input handling, preserve edits and project references across failure and reanalysis, and verify actual worker completion and replacement in Windows CI.

@@ -1,5 +1,7 @@
 struct Project {
     std::shared_ptr<Sample> sample;
+    File collected;
+    File sourceFile() const { return collected == File() ? sample->file : collected; }
     std::vector<int> cuts;
     std::vector<Note> notes;
     double tempo = 120, offset = 0;

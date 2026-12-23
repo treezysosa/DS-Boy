@@ -87,7 +87,7 @@ struct Processor : AudioProcessor, private Timer {
                            [&](auto &p) { return p.get() != current.load() && p.get() != reading.load(); }),
             snapshots.end());
         auto t = params.state;
-        t.setProperty("path", model.sample ? model.sample->file.getFullPathName() : missing, nullptr);
+        t.setProperty("path", model.sample ? model.sourceFile().getFullPathName() : missing, nullptr);
         t.setProperty("data", encode(model), nullptr);
         t.setProperty("tempo", model.tempo, nullptr);
         t.setProperty("offset", model.offset, nullptr);
@@ -119,63 +119,183 @@ struct Processor : AudioProcessor, private Timer {
         } else if (f)
             f();
     }
-    void clear() {
+    String activity;
+    TempoEstimate estimate;
+    void cancelLoad() {
         ++generation;
         progress = -1;
+        loadProgress.reset();
+        status = "Cancelled";
+        ScopedLock l(lock);
+        pending = {};
+    }
+    void clear() {
+        cancelLoad();
         playing = false;
+        labTime = 0;
+        preview.clear();
+        audition = -1;
         model = {};
+        estimate = {};
         missing = {};
         publish();
         status = "Drop audio here";
     }
-    void load(File file, ValueTree state = {}, int begin = 0, int end = 0) {
-        int token = ++generation;
+    String loadingMessage() const {
+        int percent = progress.load();
+        if (percent < 0)
+            return status;
+        auto phase = activity;
+        if (phase == "Loading")
+            phase = percent < 30 ? "Decoding" : percent < 99 ? "Analyzing" : "Finishing";
+        return phase + " " + String(percent) + "%  /  " + status;
+    }
+    String tempoMessage() const {
+        return estimate.bpm > 0
+                   ? String(estimate.confidence < .55 ? "LOW CONFIDENCE  " : "Estimate  ") +
+                         String(estimate.bpm, 1) + " BPM   " + String(int(100 * estimate.confidence)) + "%"
+                   : "NO CLEAR BPM   /   manual grid";
+    }
+    using Completion = std::function<void()>;
+    template <typename Task> void startJob(String phase, String filename, Task task) {
+        cancelLoad();
+        int token = generation.load();
         auto counter = loadProgress = std::make_shared<std::atomic<int>>(0);
+        activity = phase;
+        status = filename;
         progress = 0;
-        status = "Reading " + file.getFileName();
         pool.addJob(new Job([=](ThreadPoolJob *job) {
-                        auto sample = loadSample(file, *job, begin, end, *counter, generation, token);
+                        if (job->shouldExit() || generation != token)
+                            return;
+                        Completion done;
+                        try {
+                            done = task(*job, *counter, token);
+                        } catch (const std::exception &) {
+                            done = [this] { status = "Sample operation failed"; };
+                        }
                         ScopedLock l(lock);
-                        if (token != generation)
+                        if (token != generation || job->shouldExit())
                             return;
                         pending = [=] {
                             if (token != generation)
                                 return;
                             progress = -1;
-                            if (!sample) {
-                                status = "Missing / unsupported file or over 60M frames. LOAD to locate.";
-                                return;
-                            }
-                            playing = false;
-                            model = {};
-                            model.sample = sample;
-                            if (state.isValid()) {
-                                decode(model, state["data"].toString());
-                                model.tempo = jlimit(15., 600., double(state["tempo"]));
-                                model.offset = jlimit(0., sample->duration(), double(state["offset"]));
-                                model.bank = int(state["bank"]);
-                            } else {
-                                if (sample->confidence > .55 && sample->bpm > 0)
-                                    model.tempo = sample->bpm;
-                                model.chop(5, 16, 1, .01, 0, 0, 1);
-                            }
-                            missing = {};
-                            publish();
-                            status = sample->bpm > 0 ? String(sample->confidence < .55 ? "LOW CONFIDENCE  "
-                                                                                       : "Estimate  ") +
-                                                           String(sample->bpm, 1) + " BPM   " +
-                                                           String(int(100 * sample->confidence)) + "%"
-                                                     : "NO CLEAR BPM   /   manual grid";
+                            loadProgress.reset();
+                            if (done)
+                                done();
                         };
                     }),
                     true);
+    }
+    void load(File file, ValueTree state = {}) {
+        startJob("Loading", file.getFileName(),
+                 [=](ThreadPoolJob &job, std::atomic<int> &count, int token) -> Completion {
+                     String error;
+                     auto sample = loadSample(file, job, 0, 0, count, generation, token, &error);
+                     return [=] {
+                         if (!sample) {
+                             status = error;
+                             return;
+                         }
+                         playing = false;
+                         labTime = 0;
+                         preview.clear();
+                         audition = -1;
+                         model = {};
+                         model.sample = sample;
+                         estimate = {sample->bpm, sample->confidence};
+                         if (state.isValid()) {
+                             decode(model, state["data"].toString());
+                             model.tempo = jlimit(15., 600., double(state["tempo"]));
+                             model.offset = jlimit(0., sample->duration(), double(state["offset"]));
+                             model.bank = int(state["bank"]);
+                         } else {
+                             if (sample->confidence > .55 && sample->bpm > 0)
+                                 model.tempo = sample->bpm;
+                             model.chop(5, 16, 1, .01, 0, 0, 1);
+                         }
+                         missing = {};
+                         publish();
+                         status = tempoMessage();
+                     };
+                 });
+    }
+    void findTempo(int begin = 0, int end = 0) {
+        auto sample = model.sample;
+        if (!sample || progress >= 0)
+            return;
+        startJob("Finding tempo", sample->file.getFileName(),
+                 [=](ThreadPoolJob &, std::atomic<int> &count, int token) -> Completion {
+                     auto result =
+                         estimateTempo(sample->flux, sample->hits, sample->rate, int(sample->rate / 100),
+                                       begin, end, &generation, token, &count);
+                     return [=] {
+                         if (model.sample == sample) {
+                             estimate = result;
+                             status = tempoMessage();
+                         }
+                     };
+                 });
+    }
+    void collect(File folder = {}) {
+        if (!model.sample || progress >= 0)
+            return;
+        auto source = model.sample->file;
+        startJob("Collecting", source.getFileName(),
+                 [=](ThreadPoolJob &job, std::atomic<int> &count, int token) -> Completion {
+                     auto root = folder == File() ? File::getSpecialLocation(File::userDocumentsDirectory)
+                                                        .getChildFile("DS BOY/Samples")
+                                                  : folder;
+                     auto dest = root.getChildFile(Uuid().toString() + "-" + source.getFileName());
+                     auto failed = [this] { status = "Could not collect sample"; };
+                     FileInputStream input(source);
+                     if (input.failedToOpen() || root.createDirectory().failed())
+                         return failed;
+                     TemporaryFile temp(dest);
+                     {
+                         FileOutputStream output(temp.getFile());
+                         if (output.failedToOpen())
+                             return failed;
+                         std::array<char, 65536> block;
+                         auto bytes = input.getTotalLength();
+                         if (bytes <= 0)
+                             return failed;
+                         while (input.getPosition() < bytes) {
+                             if (job.shouldExit() || token != generation)
+                                 return {};
+                             int n = input.read(block.data(), int(block.size()));
+                             if (n <= 0 || !output.write(block.data(), size_t(n)))
+                                 return failed;
+                             count = int(100 * input.getPosition() / bytes);
+                         }
+                         output.flush();
+                         if (output.getStatus().failed())
+                             return failed;
+                     }
+                     if (job.shouldExit() || token != generation)
+                         return {};
+                     if (!temp.overwriteTargetFileWithTemporary())
+                         return failed;
+                     return [=] {
+                         model.collected = dest;
+                         params.state.setProperty("path", dest.getFullPathName(), nullptr);
+                         status = "Sample collected / save project";
+                     };
+                 });
     }
     void send(Event e) {
         auto w = fifo.write(1);
         if (w.blockSize1)
             queue[w.startIndex1] = e;
     }
-    void prepareToPlay(double sr, int) override { engine.prepare(sr, values()); }
+    std::atomic<bool> previewing{};
+    double previewFrame = -1;
+    const Sample *audioSource = nullptr;
+    void prepareToPlay(double sr, int) override {
+        previewFrame = -1;
+        previewing = false;
+        engine.prepare(sr, values());
+    }
     void releaseResources() override {}
     uint64 last = 0, serial = 0;
     std::array<const Note *, 32> sounding{};
@@ -223,6 +343,12 @@ struct Processor : AudioProcessor, private Timer {
         }
         if (controller >= 0)
             settings[10] = controller;
+        if (audioSource != p->sample.get()) {
+            audioSource = p->sample.get();
+            previewFrame = -1;
+            piano = -1;
+            engine.bus.silence();
+        }
         if (p->revision != last) {
             expected = -1;
             engine.reset();
@@ -236,7 +362,16 @@ struct Processor : AudioProcessor, private Timer {
             engine.p[i] = settings[i];
         {
             auto r = fifo.read(fifo.getNumReady());
-            r.forEach([&](int i) { engine.event(*p, queue[i]); });
+            r.forEach([&](int i) {
+                auto e = queue[i];
+                if (e.key == -2) {
+                    previewFrame = p->sample && previewFrame < 0 ? 0 : -1;
+                    return;
+                }
+                if (e.key == -1)
+                    previewFrame = -1;
+                engine.event(*p, e);
+            });
         }
         int a = audition.exchange(-1);
         if (a >= 0) {
@@ -255,8 +390,10 @@ struct Processor : AudioProcessor, private Timer {
                     if (msg.isNoteOnOrOff())
                         engine.event(*p,
                                      {msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.f});
-                    if (msg.isAllSoundOff())
+                    if (msg.isAllSoundOff()) {
+                        previewFrame = -1;
                         engine.bus.silence();
+                    }
                     if (msg.isAllNotesOff() || msg.isAllSoundOff())
                         engine.reset();
                     if (msg.isController() && msg.getControllerNumber() < 120 && learn.exchange(false))
@@ -267,6 +404,19 @@ struct Processor : AudioProcessor, private Timer {
             }
             float x[2]{};
             engine.frame(*p, settings, bpm, x);
+            if (previewFrame >= 0 && audioSource) {
+                int index = int(previewFrame);
+                float gain = engine.p[28] * engine.p[31] *
+                             float(jmin(1., jmin(previewFrame + 1, audioSource->size() - previewFrame) /
+                                                (.003 * audioSource->rate)));
+                for (int c = 0; c < 2; c++) {
+                    float a = audioSource->at(c, index);
+                    x[c] += gain * (a + float(previewFrame - index) * (audioSource->at(c, index + 1) - a));
+                }
+                previewFrame += audioSource->rate / engine.sr;
+                if (previewFrame >= audioSource->size())
+                    previewFrame = -1;
+            }
             float y = 0;
             if (piano >= 0) {
                 y = synth(piano, pianoAge);
@@ -331,7 +481,8 @@ struct Processor : AudioProcessor, private Timer {
         keys = mask;
         soundingKey = latest;
         fx = engine.fx;
-        head = float(engine.head);
+        previewing = previewFrame >= 0;
+        head = float(previewFrame >= 0 && audioSource ? previewFrame / audioSource->size() : engine.head);
         reading = nullptr;
     }
     bool isBusesLayoutSupported(const BusesLayout &l) const override {

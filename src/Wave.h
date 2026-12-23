@@ -116,7 +116,7 @@ struct Wave : Component {
                 previous = k;
             }
         }
-        if (p.soundingKey.load() >= 0) {
+        if (p.previewing || p.soundingKey.load() >= 0) {
             int play = x(p.head * s.size());
             g.setColour(paper);
             g.fillRect(play, 0, 2, h);

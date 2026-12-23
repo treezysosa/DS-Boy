@@ -7,6 +7,7 @@ struct Note {
 };
 struct Sample {
     File file;
+    int analysisChannel = 0;
     AudioBuffer<float> data;
     double rate = 44100, bpm = 0, confidence = 0;
     std::vector<float> peaks, flux;
@@ -26,11 +27,16 @@ struct Sample {
         dsp::FFT fft(12);
         std::array<float, 8192> buf{};
         std::array<float, 2048> prev{};
+        std::array<float, 4096> window{};
+        for (int k = 0; k < 4096; k++)
+            window[k] = float(.5 - .5 * cos(k * MathConstants<double>::twoPi / 4096));
+        peaks.reserve(frames);
+        flux.reserve(frames);
         float last = 0;
         for (int i = 0; i < frames; i++) {
             if (job->shouldExit() || (generation && generation->load() != token))
                 return false;
-            progress = 100 * i / frames;
+            progress = 30 + 68 * i / frames;
             int p = i * hop;
             float peak = 0;
             for (int k = 0; k < hop; k++)
@@ -38,7 +44,7 @@ struct Sample {
             peaks.push_back(peak);
             std::fill(buf.begin(), buf.end(), 0);
             for (int k = 0; k < 4096 && p + k < size(); k++)
-                buf[k] = at(0, p + k) * float(0.5 - 0.5 * cos(k * MathConstants<double>::twoPi / 4096));
+                buf[k] = at(analysisChannel, p + k) * window[k];
             fft.performFrequencyOnlyForwardTransform(buf.data(), true);
             float change = 0;
             for (int k = 1; k < 2048; k++) {
@@ -74,7 +80,7 @@ struct Sample {
                 for (int t = jmax(1, lag - lag / 12); t <= lag + lag / 12; t++) {
                     double xy = 0, xx = .000001;
                     for (int k = 0; k < 1024; k += 2) {
-                        float a = at(0, p + k), b = at(0, p + k + t);
+                        float a = at(analysisChannel, p + k), b = at(analysisChannel, p + k + t);
                         xy += 2 * a * b;
                         xx += a * a + b * b;
                     }
@@ -99,7 +105,8 @@ struct Sample {
         for (int i = 1; i + 1 < frames; i++)
             if (flux[i] > .025f && flux[i] > flux[i - 1] && flux[i] >= flux[i + 1])
                 hits.push_back(i * hop);
-        const auto tempo = estimateTempo(flux, hits, rate, hop, begin, end);
+        progress = 99;
+        const auto tempo = estimateTempo(flux, hits, rate, hop, begin, end, generation, token);
         bpm = tempo.bpm;
         confidence = tempo.confidence;
         return true;
