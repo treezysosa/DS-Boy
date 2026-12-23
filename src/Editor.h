@@ -1,0 +1,406 @@
+struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Timer {
+    Skin skin;
+    Wave wave;
+    std::unique_ptr<LabWindow> lab;
+    OwnedArray<TextButton> buttons;
+    OwnedArray<Slider> dials;
+    OwnedArray<AudioProcessorValueTreeState::SliderAttachment> attachments;
+    OwnedArray<AudioProcessorValueTreeState::ButtonAttachment> toggles;
+    ComboBox mode, division;
+    Slider sampleTempo, bars, slices;
+    Sample *last = nullptr;
+    int key = -1, rate = 48000, bits = 24, beats = 4;
+    bool normalise = false, tail = false;
+    double minimum = .04, maximum = 0, previousTap = 0;
+    float threshold = .08f;
+    Rect keyboard, deck;
+#include "Presets.h"
+    Editor(Processor &proc) : AudioProcessorEditor(proc), Surface(proc), wave(proc) {
+        setLookAndFeel(&skin);
+        addAndMakeVisible(wave);
+        StringArray names = {"LOAD",     "AUTO CHOP",  "FIND BPM", "EDIT",        "FULL",
+                             "SYNC",     "LOOP",       "TRIPLET",  "CLEAN",       "RANDOM",
+                             "NOTE LAB", "EXPORT WAV", "PRESETS",  "SETTINGS",    "UNDO",
+                             "REDO",     "BANK −",     "BANK +",   "REV",         "GATE",
+                             "LATCH",    "STOP",       "CLEAR",    "BPM OPTIONS", "CANCEL"};
+        for (auto name : names) {
+            int i = buttons.size();
+            auto *b = buttons.add(new TextButton(name));
+            addAndMakeVisible(b);
+            if ((i >= 4 && i <= 8) || (i >= 18 && i <= 20)) {
+                b->setClickingTogglesState(true);
+                toggles.add(new AudioProcessorValueTreeState::ButtonAttachment(
+                    p.params, controls[i <= 8 ? i + 29 : i + 20].id, *b));
+            } else
+                b->onClick = [this, i] { action(i); };
+        }
+        for (int i = 0; i < 33; i++) {
+            auto *d = dials.add(new Slider);
+            addAndMakeVisible(d);
+            d->setSliderStyle(Slider::RotaryHorizontalVerticalDrag);
+            d->setTextBoxStyle(Slider::TextBoxBelow, false, 65, 16);
+            attachments.add(
+                new AudioProcessorValueTreeState::SliderAttachment(p.params, controls[i].id, *d));
+            d->setNumDecimalPlacesToDisplay(i == 10 || i == 15 || i == 16 ? 0 : 3);
+            d->setDoubleClickReturnValue(true, controls[i].init);
+        }
+        for (auto *s : {&sampleTempo, &bars, &slices}) {
+            addAndMakeVisible(s);
+            s->setSliderStyle(Slider::IncDecButtons);
+            s->setTextBoxStyle(Slider::TextBoxLeft, false, 57, 24);
+            s->setRange(1, 64, 1);
+            s->setValue(4, dontSendNotification);
+        }
+        sampleTempo.setRange(15, 600, .1);
+        sampleTempo.setValue(p.model.tempo, dontSendNotification);
+        sampleTempo.onValueChange = [this] {
+            p.model.tempo = sampleTempo.getValue();
+            p.publish();
+        };
+        mode.addItemList({"Transient", "Beat", "Bar", "Grid", "Equal", "BPM", "Custom", "Smart"}, 1);
+        mode.setSelectedId(8);
+        division.addItemList({"1/2", "1/4", "1/8", "1/16", "1/32"}, 1);
+        division.setSelectedId(2);
+        addAndMakeVisible(mode);
+        addAndMakeVisible(division);
+        setResizable(true, true);
+        setResizeLimits(1080, 720, 2120, 1400);
+        setSize(1260, 850);
+        startTimerHz(25);
+    }
+    ~Editor() override {
+        lab.reset();
+        setLookAndFeel(nullptr);
+    }
+    void timerCallback() override {
+        auto s = p.model.sample;
+        if (s.get() != last) {
+            last = s.get();
+            wave.undo.clear();
+            wave.redo.clear();
+            wave.selected = 0;
+            wave.moving = -1;
+            wave.zoom = 1;
+            wave.scroll = 0;
+            variations = false;
+            sampleTempo.setValue(p.model.tempo, dontSendNotification);
+        }
+        buttons[24]->setEnabled(p.progress >= 0 || p.render >= 0);
+        repaint();
+    }
+    bool isInterestedInFileDrag(const StringArray &files) override { return !files.isEmpty(); }
+    void filesDropped(const StringArray &files, int, int) override { open(File(files[0])); }
+    void open(File f) { p.load(f, p.missing.isEmpty() ? ValueTree() : p.params.copyState()); }
+    void settings() {
+        StringArray items = {"Snap • free",
+                             "Snap • beat",
+                             "Snap • attack",
+                             "Snap • zero",
+                             "Sensitivity • high",
+                             "Sensitivity • medium",
+                             "Sensitivity • low",
+                             "Min 20ms",
+                             "Min 100ms",
+                             "Max 1s",
+                             "Max unlimited",
+                             "Mono",
+                             "8 voices",
+                             "16 voices",
+                             "32 voices",
+                             "Standalone tempo = sample BPM",
+                             "3/4",
+                             "4/4",
+                             "Reset chops",
+                             "44.1 kHz",
+                             "48 kHz",
+                             "96 kHz",
+                             "16 bit",
+                             "24 bit",
+                             "32 bit float",
+                             normalise ? "Disable normalization" : "Normalize export",
+                             tail ? "Disable tail" : "Render 6s tail"};
+        menu(this, items, [this](int n) {
+            if (n <= 4)
+                wave.snap = n;
+            else if (n <= 7)
+                threshold = n == 5 ? .025f : n == 6 ? .08f : .22f;
+            else if (n <= 9)
+                minimum = n == 8 ? .02 : .1;
+            else if (n <= 11)
+                maximum = n == 10 ? 1 : 0;
+            else if (n <= 15)
+                p.set(41, n == 12 ? 1.f : float(1 << (n - 10)));
+            else if (n == 16)
+                p.set(42, float(p.model.tempo));
+            else if (n <= 18)
+                beats = n == 17 ? 3 : 4;
+            else if (n == 19 && p.model.sample) {
+                wave.remember();
+                p.model.cuts = {0, p.model.sample->size()};
+                p.model.bank = 0;
+                wave.selected = 0;
+                p.publish();
+            } else if (n >= 20 && n <= 22)
+                rate = n == 20 ? 44100 : n == 21 ? 48000 : 96000;
+            else if (n >= 23 && n <= 25)
+                bits = 16 + 8 * (n - 23);
+            else if (n == 26)
+                normalise = !normalise;
+            else if (n == 27)
+                tail = !tail;
+        });
+    }
+    void exportAudio() {
+        if (!p.model.sample || p.render >= 0)
+            return;
+        menu(this,
+             {"Full processed", "Selected slice processed", "All slices to new folder", "Original audio"},
+             [this](int n) {
+                 choose(this, "Export WAV", "*.wav", true, [this, n](File f) {
+                     if (!p.model.sample || p.render >= 0)
+                         return;
+                     auto s = p.model;
+                     auto v = p.values();
+                     auto *owner = &p;
+                     int index = n == 2 ? wave.selected : -2, hz = rate, depth = bits, mask = p.fx;
+                     bool normalize = normalise, ring = tail;
+                     double bpm = p.tempo;
+                     if (n == 4) {
+                         for (int i = 0; i < N; i++)
+                             v[i] = controls[i].init;
+                         v[28] = 1;
+                         mask = 0;
+                     }
+                     p.cancel = false;
+                     p.render = 0;
+                     p.pool.addJob(
+                         new Processor::Job([=](ThreadPoolJob *job) {
+                             bool ok = true;
+                             if (n == 3) {
+                                 auto dir = f.getSiblingFile(f.getFileNameWithoutExtension() + " slices")
+                                                .getNonexistentSibling();
+                                 ok = dir.createDirectory().wasOk();
+                                 for (int i = 0; i < int(s.cuts.size()) - 1 && ok && !job->shouldExit();
+                                      i++)
+                                     ok = renderWave(*owner, s, v, dir.getChildFile(String(i + 1) + ".wav"),
+                                                     i, hz, depth, normalize, ring, bpm, mask);
+                             } else
+                                 ok = renderWave(*owner, s, v, f.withFileExtension("wav"), index, hz, depth,
+                                                 normalize, ring, bpm, mask);
+                             owner->render = ok ? -2 : -3;
+                         }),
+                         true);
+                 });
+             });
+    }
+    void action(int i) {
+        auto &m = p.model;
+        auto s = m.sample;
+        if (i == 0)
+            choose(this, "Load audio", "*.wav;*.aif;*.aiff;*.ogg;*.flac;*.mp3", false,
+                   [this](File f) { open(f); });
+        if (i == 3) {
+            wave.edit = !wave.edit;
+            buttons[i]->setToggleState(wave.edit, dontSendNotification);
+        }
+        if (i == 10) {
+            if (!lab)
+                lab = std::make_unique<LabWindow>(p);
+            lab->setVisible(true);
+            lab->toFront(true);
+        }
+        if (i == 11)
+            exportAudio();
+        if (i == 12)
+            presets();
+        if (i == 13)
+            settings();
+        if (i == 21) {
+            p.send({-1, 0});
+            p.playing = false;
+        }
+        if (i == 22)
+            p.clear();
+        if (i == 24) {
+            p.cancel = true;
+            ++p.generation;
+            p.progress = -1;
+            p.status = "Cancelled";
+        }
+        if (!s)
+            return;
+        wave.selected = jlimit(0, int(m.cuts.size()) - 2, wave.selected);
+        if (i == 1) {
+            wave.remember();
+            int method = mode.getSelectedId();
+            double step = method == 3   ? beats
+                          : method == 4 ? beats / slices.getValue()
+                          : method == 2 ? 1
+                                        : pow(2., 2 - division.getSelectedId());
+            m.chop(method, int((method == 7 ? 1 : bars.getValue()) * slices.getValue()),
+                   step * (p.values()[36] ? 2. / 3 : 1), minimum, maximum, threshold, wave.snap);
+            wave.selected = 0;
+            p.publish();
+        }
+        if (i == 2)
+            p.load(s->file, p.params.copyState());
+        if (i == 9)
+            randomise();
+        if (i == 14 || i == 15)
+            wave.history(i == 14);
+        if (i == 16 || i == 17) {
+            m.bank = jlimit(0, (int(m.cuts.size()) - 2) / 21, m.bank + (i == 16 ? -1 : 1));
+            p.publish();
+        }
+        if (i == 23)
+            menu(
+                this,
+                {"Accept estimate", "Half estimate", "Double estimate", "Tap tempo",
+                 "First beat = selected start", "Analyze selection"},
+                [this, s](int n) {
+                    auto &project = p.model;
+                    if (project.sample != s)
+                        return;
+                    if (n <= 3 && s->bpm > 0)
+                        sampleTempo.setValue(s->bpm * (n == 1 ? 1 : n == 2 ? .5 : 2), sendNotificationSync);
+                    if (n == 4) {
+                        double now = Time::getMillisecondCounterHiRes();
+                        if (now - previousTap < 2500)
+                            sampleTempo.setValue(60000 / (now - previousTap), sendNotificationSync);
+                        previousTap = now;
+                    }
+                    int k = jlimit(0, int(project.cuts.size()) - 2, wave.selected);
+                    if (n == 5) {
+                        project.offset = project.cuts[k] / s->rate;
+                        p.publish();
+                    }
+                    if (n == 6)
+                        p.load(s->file, p.params.copyState(), project.cuts[k], project.cuts[k + 1]);
+                });
+    }
+    static constexpr int starts[] = {0, 5, 10, 15, 19, 24, 28, 33};
+    void resized() override {
+        auto r = getLocalBounds().reduced(22);
+        r.removeFromTop(50);
+        auto row = r.removeFromTop(35);
+        int w = row.getWidth() / 14;
+        for (int i = 0; i < 14; i++)
+            buttons[i]->setBounds(row.removeFromLeft(w).reduced(2));
+        r.removeFromTop(31);
+        wave.setBounds(r.removeFromTop(getHeight() / 4));
+        row = r.removeFromTop(36);
+        w = row.getWidth() / 11;
+        for (auto *s : {&sampleTempo, &bars, &slices})
+            s->setBounds(row.removeFromLeft(w + 4).reduced(2));
+        mode.setBounds(row.removeFromLeft(w).reduced(2));
+        division.setBounds(row.removeFromLeft(70).reduced(2));
+        for (int i : {14, 15, 16, 17, 23, 24})
+            buttons[i]->setBounds(row.removeFromLeft(row.getWidth() / (i < 18    ? 20 - i
+                                                                       : i == 23 ? 2
+                                                                                 : 1))
+                                      .reduced(2));
+        r.removeFromTop(19);
+        keyboard = r.removeFromBottom(getHeight() / 7);
+        row = r.removeFromBottom(34);
+        for (int i = 18; i <= 22; i++)
+            buttons[i]->setBounds(row.removeFromLeft(72).reduced(2));
+        deck = r.reduced(0, 4);
+        int dx = deck.getWidth() / 7;
+        for (int k = 0; k < 7; k++) {
+            auto part = deck.withX(deck.getX() + k * dx).withWidth(dx).withTrimmedTop(26);
+            int h = part.getHeight() / 2;
+            for (int i = starts[k]; i < starts[k + 1]; i++) {
+                int j = i - starts[k], cols = j < 3 ? 3 : starts[k + 1] - starts[k] - 3;
+                int width = dx / cols;
+                dials[i]->setBounds(part.getX() + j % 3 * width, part.getY() + j / 3 * h + 15, width,
+                                    h - 16);
+            }
+        }
+    }
+    Rect keyRect(int i) const {
+        int n = mapping(i), w = keyboard.getWidth() / 21;
+        if (n > 0)
+            return {keyboard.getX() + (n - 1) * w, keyboard.getY(), w - 2, keyboard.getHeight()};
+        return {keyboard.getX() + mapping(i - 1) * w - w / 3, keyboard.getY(), 2 * w / 3,
+                keyboard.getHeight() * 3 / 5};
+    }
+    void mouseDown(const MouseEvent &e) override {
+        for (int pass : {-1, 1})
+            for (int i = 60; i < 96; i++)
+                if (mapping(i) * pass > 0 && keyRect(i).contains(e.getPosition())) {
+                    key = i;
+                    p.send({i, 1});
+                    return;
+                }
+    }
+    void mouseUp(const MouseEvent &) override {
+        if (key >= 0)
+            p.send({key, 0});
+        key = -1;
+    }
+    void paint(Graphics &g) override {
+        g.fillAll(Colour(0xff596272));
+        box(g, getLocalBounds().reduced(4), ink, 14);
+        box(g, getLocalBounds().reduced(9), Colour(0xff191e29), 12);
+        label(g, {20, 16, 155, 48}, "DS  BOY", mint, 32);
+        label(g, {179, 20, 185, 40}, "SAMPLE   /   STATION", muted, 14);
+        label(g, {375, 20, getWidth() - 720, 40},
+              p.progress >= 0 ? "Analyzing " + String(p.progress.load()) + "%" : p.status, violet, 15);
+        label(g, {getWidth() - 340, 20, 180, 40}, "DAW BPM   " + String(p.tempo.load(), 1), paper, 17);
+        for (int c = 0; c < 2; c++) {
+            float v = p.meter[c];
+            box(g, {getWidth() - 150, 30 + c * 11, 120, 7}, ink);
+            box(g, {getWidth() - 150, 30 + c * 11, int(120 * jmin(1.f, v)), 7},
+                v >= 1 ? Colours::red : mint);
+        }
+        auto s = p.model.sample;
+        if (s)
+            label(g, {22, 109, getWidth() - 44, 26},
+                  s->file.getFileName() + "    /    " + String(s->duration(), 2) + " s    /    " +
+                      String(int(s->rate)) + " Hz    /    " + String(s->data.getNumChannels()) +
+                      " ch    /    " + String(int(p.model.cuts.size()) - 1) + " slices    /    " +
+                      String(s->duration() * p.model.tempo / (60 * beats), 2) + " bars",
+                  paper);
+        int j = 0;
+        for (auto *d : {&sampleTempo, &bars, &slices})
+            label(g, d->getBounds().translated(0, 25).withHeight(20),
+                  j++ == 0     ? "SAMPLE BPM"
+                  : d == &bars ? "BARS"
+                               : "SLICES/BAR",
+                  muted, 11);
+        label(g, {mode.getX(), mode.getBottom(), getWidth() - mode.getX() - 24, 18},
+              wave.edit ? "SHIFT + CLICK  add    /    DRAG  move    /    RIGHT CLICK  remove    /    WHEEL "
+                          " zoom    /    SHIFT + WHEEL  scroll"
+                        : "WHEEL   zoom      /      SHIFT + WHEEL   scroll      /      CLICK   audition",
+              muted, 11);
+        const char *titles[] = {"TEXTURE", "PLAY", "FILTER", "CRUSHER", "DELAY", "AMP ENV", "OUTPUT"};
+        for (int k = 0; k < 7; k++) {
+            int w = deck.getWidth() / 7;
+            auto r = deck.withX(deck.getX() + k * w).withWidth(w).reduced(2);
+            box(g, r, panel);
+            label(g, r.removeFromTop(25), titles[k], k % 2 ? mint : violet, 14);
+        }
+        for (int i = 0; i < 33; i++)
+            label(g, dials[i]->getBounds().translated(0, -15).withHeight(15), controls[i].id, paper, 11);
+        label(g, {392, keyboard.getY() - 34, getWidth() - 425, 34},
+              "BANK " + String(p.model.bank + 1) + "    /    " +
+                  (p.render >= 0    ? "Rendering " + String(p.render.load()) + "%"
+                   : p.render == -2 ? String("WAV saved")
+                   : p.render == -3 ? String("Render cancelled or failed")
+                                    : String("C5  •  MIDI 60     /     BLACK KEYS   FX")),
+              mint);
+        for (int pass : {1, -1})
+            for (int i = 60; i < 96; i++) {
+                int n = mapping(i);
+                if (n * pass < 0)
+                    continue;
+                auto r = keyRect(i);
+                bool on = n > 0 ? (p.active & (1 << (n - 1))) : (p.fx & (1 << (-n - 1)));
+                box(g, r, on ? mint : n > 0 ? paper : ink);
+                label(g, r.removeFromBottom(24),
+                      n > 0 ? String(n + p.model.bank * 21) + " / " + String(i) : String(effects[-n - 1]),
+                      on || n > 0 ? ink : violet, 11);
+            }
+    }
+};
+AudioProcessorEditor *Processor::createEditor() { return new Editor(*this); }

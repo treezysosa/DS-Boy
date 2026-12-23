@@ -1,0 +1,291 @@
+struct Lab : Component, Surface, private Timer {
+    std::vector<std::vector<Note>> undo, redo;
+    std::vector<Note> clipboard;
+    std::vector<int> selected;
+    double zoom = 1, left = 0, gain = 1;
+    int base = 36, rows = 48, drag = -1;
+    bool resize = false;
+    Sample *last = nullptr;
+    OwnedArray<TextButton> buttons;
+    Lab(Processor &proc) : Surface(proc) {
+        StringArray names = {"PLAY",   "STOP",     "LOOP",   "QUICK GRAB", "PIANO",  "SYNTH",
+                             "MUTE",   "QUANTIZE", "CHORD",  "UNDO",       "REDO",   "MIDI",
+                             "COPY",   "PASTE",    "DELETE", "GAIN +",     "GAIN -", "ZOOM +",
+                             "ZOOM -", "OCT +",    "OCT -",  "RANGE"};
+        for (auto name : names) {
+            int i = buttons.size();
+            auto *b = buttons.add(new TextButton(name));
+            addAndMakeVisible(b);
+            b->onClick = [this, i] { action(i); };
+        }
+        startTimerHz(24);
+        setSize(1050, 660);
+    }
+    void timerCallback() override {
+        if (last != p.model.sample.get()) {
+            last = p.model.sample.get();
+            undo.clear();
+            redo.clear();
+            selected.clear();
+            drag = -1;
+        }
+        repaint();
+    }
+    void resized() override {
+        int i = 0;
+        for (auto *b : buttons) {
+            int w = (getWidth() - 20) / 11;
+            b->setBounds(10 + i % 11 * w, 10 + 30 * (i / 11), w - 3, 27);
+            i++;
+        }
+    }
+    void remember() {
+        undo.push_back(p.model.notes);
+        redo.clear();
+    }
+    void action(int id) {
+        auto &m = p.model;
+        auto &n = m.notes;
+        if (!m.sample)
+            return;
+        switch (id) {
+        case 0:
+            p.labTime = left * m.sample->duration();
+            p.playing = true;
+            return;
+        case 1:
+            p.playing = false;
+            return;
+        case 2:
+            p.labLoop = !p.labLoop;
+            buttons[id]->setToggleState(p.labLoop, dontSendNotification);
+            return;
+        case 3:
+            remember();
+            n = m.sample->notes;
+            selected.clear();
+            break;
+        case 4:
+        case 5:
+        case 6:
+            p.sound = id == 6 ? 0 : id - 3;
+            return;
+        case 7:
+            remember();
+            for (auto &a : n) {
+                double tick = 15 / m.tempo;
+                a.start = round(a.start / tick) * tick;
+            }
+            break;
+        case 8: {
+            remember();
+            Note root = selected.empty() ? Note{60, left * m.sample->duration(), 60 / m.tempo}
+                                         : n[selected.front()];
+            if (selected.empty())
+                n.push_back(root);
+            for (int k : {4, 7}) {
+                auto a = root;
+                a.key = jmin(119, a.key + k);
+                n.push_back(a);
+            }
+            break;
+        }
+        case 9:
+        case 10: {
+            auto &a = id == 9 ? undo : redo;
+            auto &b = id == 9 ? redo : undo;
+            if (a.empty())
+                return;
+            b.push_back(n);
+            n = a.back();
+            a.pop_back();
+            selected.clear();
+            break;
+        }
+        case 11:
+            choose(this, "Export MIDI", "*.mid", true, [this](File f) {
+                buttons[11]->setButtonText(writeMidi(p.model, f.withFileExtension("mid")) ? "SAVED"
+                                                                                          : "FAILED");
+            });
+            return;
+        case 12:
+            clipboard.clear();
+            for (int i : selected)
+                clipboard.push_back(n[i]);
+            return;
+        case 13:
+            remember();
+            for (auto a : clipboard) {
+                a.start += 60 / m.tempo;
+                n.push_back(a);
+            }
+            break;
+        case 14:
+            remember();
+            std::sort(selected.rbegin(), selected.rend());
+            for (int i : selected)
+                n.erase(n.begin() + i);
+            selected.clear();
+            break;
+        case 15:
+            gain = jmin(4., gain + .25);
+            return;
+        case 16:
+            gain = jmax(.25, gain - .25);
+            return;
+        case 17:
+        case 18:
+            zoom = jlimit(1., 128., zoom * (id == 17 ? 2 : .5));
+            left = jmin(left, 1 - 1 / zoom);
+            return;
+        case 19:
+        case 20:
+            base = jlimit(24, 120 - rows, base + (id == 19 ? 12 : -12));
+            return;
+        case 21:
+            rows = rows == 48 ? 24 : rows == 24 ? 96 : 48;
+            base = jmin(base, 120 - rows);
+            return;
+        }
+        p.publish();
+    }
+    int top() const { return 94; }
+    int h() const { return (getHeight() - 120) / 2; }
+    int x(double t) const {
+        return 60 + int((t / p.model.sample->duration() - left) * zoom * (getWidth() - 60));
+    }
+    double time(int pos) const {
+        return (left + (pos - 60.) / (getWidth() - 60) / zoom) * p.model.sample->duration();
+    }
+    int y(int key) const { return top() + (base + rows - 1 - key) * h() / rows; }
+    int pitch(int pos) const { return base + rows - 1 - (pos - top()) % h() * rows / h(); }
+    Rect rect(Note n) const {
+        return {x(n.start), y(n.key) + h(), jmax(4, x(n.start + n.length) - x(n.start)),
+                jmax(3, h() / rows)};
+    }
+    void paint(Graphics &g) override {
+        g.fillAll(ink);
+        auto s = p.model.sample;
+        if (!s) {
+            label(g, getLocalBounds(), "Load audio in DS BOY");
+            return;
+        }
+        int w = getWidth();
+        g.setImageResamplingQuality(Graphics::lowResamplingQuality);
+        g.setOpacity(float(jmin(1., gain)));
+        auto &img = s->spectrum;
+        for (int i = 0; i < ceil(gain); i++)
+            g.drawImage(img, 60, top(), w - 60, h(), int(left * img.getWidth()), 120 - base - rows,
+                        jmax(1, int(img.getWidth() / zoom)), rows);
+        for (int k = base; k < base + rows; k++) {
+            bool black = MidiMessage::isMidiNoteBlack(k);
+            int row = y(k) + h();
+            box(g, {0, row, 59, h() / rows}, black ? panel : paper, 0);
+            if (k % 12 == 0) {
+                label(g, {0, row, 58, 12}, MidiMessage::getMidiNoteName(k, true, true, 5), ink, 11);
+                label(g, {0, y(k), 58, 12}, String(int(MidiMessage::getMidiNoteInHertz(k))) + " Hz", mint,
+                      11);
+            }
+            g.setColour(black ? panel : Colour(0xff303747));
+            g.fillRect(60, row, w - 60, h() / rows - 1);
+        }
+        Graphics::ScopedSaveState save(g);
+        g.reduceClipRegion(60, 70, w - 60, getHeight() - 70);
+        double step = 60 / p.model.tempo;
+        for (double t = p.model.offset; t < s->duration(); t += step) {
+            int col = x(t);
+            if (col < 60)
+                continue;
+            if (col > w)
+                break;
+            g.setColour(muted.withAlpha(.4f));
+            g.drawVerticalLine(col, 94.f, float(top() + 2 * h()));
+            if (x(t + step) - col > 40 || int(round((t - p.model.offset) / step)) % 8 == 0)
+                label(g, {col, 72, 48, 20}, String(t, 2), muted, 11);
+        }
+        int i = 0;
+        for (auto n : p.model.notes) {
+            if (n.key >= base && n.key < base + rows)
+                box(g, rect(n),
+                    std::find(selected.begin(), selected.end(), i) != selected.end() ? paper
+                    : n.confidence < .8 ? Colours::orange
+                                        : mint.withAlpha(.3f + .7f * n.velocity / 127.f),
+                    2);
+            ++i;
+        }
+        g.setColour(violet);
+        g.drawVerticalLine(x(p.labTime), 94.f, float(top() + 2 * h()));
+        label(g, {60, getHeight() - 25, w - 60, 24},
+              String(int(p.model.notes.size())) + " NOTES    •    " + String(p.model.tempo, 1) +
+                  " BPM    /    Wheel scroll    •    Shift + wheel velocity    •    Drag right edge to "
+                  "resize    •    Orange = uncertain",
+              muted, 12);
+    }
+    void mouseWheelMove(const MouseEvent &e, const MouseWheelDetails &d) override {
+        if (e.mods.isShiftDown()) {
+            remember();
+            for (int i : selected) {
+                auto &v = p.model.notes[i].velocity;
+                v = jlimit(1, 127, v + (d.deltaY > 0 ? 5 : -5));
+            }
+            p.publish();
+        } else
+            left = jlimit(0., 1 - 1 / zoom, left - d.deltaY * .3 / zoom);
+    }
+    void mouseDown(const MouseEvent &e) override {
+        if (!p.model.sample || e.y < top() || e.y >= top() + 2 * h())
+            return;
+        int k = pitch(e.y);
+        p.audition = k;
+        if (e.x < 60)
+            return;
+        auto &notes = p.model.notes;
+        if (!e.mods.isShiftDown())
+            selected.clear();
+        for (int i = int(notes.size()) - 1; i >= 0; i--)
+            if (e.y >= top() + h() && rect(notes[i]).contains(e.getPosition())) {
+                if (std::find(selected.begin(), selected.end(), i) == selected.end())
+                    selected.push_back(i);
+                if (e.mods.isRightButtonDown()) {
+                    action(14);
+                    return;
+                }
+                remember();
+                drag = i;
+                resize = e.x >= rect(notes[i]).getRight() - 5;
+                return;
+            }
+        remember();
+        drag = int(notes.size());
+        selected.push_back(drag);
+        notes.push_back({k, time(e.x), 30 / p.model.tempo});
+        resize = true;
+        p.publish();
+    }
+    void mouseDrag(const MouseEvent &e) override {
+        if (drag < 0 || drag >= int(p.model.notes.size()))
+            return;
+        auto &n = p.model.notes[drag];
+        if (resize)
+            n.length = jmax(.02, time(e.x) - n.start);
+        else {
+            n.start = jmax(0., time(e.x));
+            n.key = jlimit(24, 119, pitch(jmax(top(), e.y)));
+        }
+    }
+    void mouseUp(const MouseEvent &) override {
+        if (drag >= 0)
+            p.publish();
+        drag = -1;
+    }
+};
+struct LabWindow : DocumentWindow {
+    LabWindow(Processor &p) : DocumentWindow("DS BOY   /   NOTE LAB", ink, closeButton) {
+        setUsingNativeTitleBar(true);
+        setContentOwned(new Lab(p), true);
+        setResizable(true, true);
+        setResizeLimits(850, 500, 2200, 1500);
+        centreWithSize(1050, 700);
+    }
+    void closeButtonPressed() override { setVisible(false); }
+};
