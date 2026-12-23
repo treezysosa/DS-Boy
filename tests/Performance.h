@@ -60,6 +60,19 @@ int checkPerformance() {
         if (k == 14)
             VERIFY(wet[35000] > 0 && dry[35000] == 0);
     }
+    // Trigger partway through a slice. Every burst must return to that point.
+    e.event(song, {-1, 0});
+    e.event(song, {60, 1});
+    for (int i = 0; i < 3000; ++i)
+        tick();
+    e.event(song, {85, 1});
+    for (int i = 0; i < 10; ++i) {
+        for (int j = 0; j < 2160; ++j) {
+            auto x = tick();
+            if (j == 500)
+                VERIFY(std::abs(x - dry[3500]) < .00001f);
+        }
+    }
     e.reset();
     e.event(song, {61, 1});
     e.event(song, {61, 1, -1, 16});

@@ -1,7 +1,8 @@
 struct Voice {
     int key = -1, begin = 0, end = 0;
     int source = 0;
-    double gate = 1, grain = -1, anchor = 0, releaseTime = 0;
+    int grain = -1;
+    double gate = 1, anchor = 0, releaseTime = 0;
     float last[2]{};
     double pos = 0, age = 0, release = -1, ratio = 1;
     float velocity = 0;
@@ -136,12 +137,13 @@ struct Engine {
                     v.anchor = v.pos;
                     v.grain = 0;
                 }
-                if (v.grain >= .045) {
-                    v.grain -= .045;
+                const int frames = int(sr * .045 + .5);
+                if (v.grain >= frames) {
+                    v.grain = 0;
                     v.pos = v.anchor;
                 }
-                window = jmin(1., jmin(v.grain, .045 - v.grain) / .003);
-                v.grain += 1 / sr;
+                window = jmin(1., jmin(v.grain, frames - v.grain) / (.003 * sr));
+                ++v.grain;
             } else
                 v.grain = -1;
             double attack = (fx & 8192) ? .15 : p[24];

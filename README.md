@@ -4,7 +4,7 @@ A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1 is an engine
 
 [Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51216947427/artifacts/17613607896) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51216947427)
 
-[Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
+[Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
 
 ![Sampler with a generated pulse sequence](docs/Sampler.png)
 
@@ -41,7 +41,7 @@ Open [Windows Actions](https://github.com/treezysosa/DS-Boy/actions/workflows/wi
 | 87, 90 | Filter sweep, delay throw |
 | 92, 94 | Slower attack, longer release |
 
-Hold the key for a momentary effect or enable LATCH and tap again to release. STOP clears held effects and voices. Shorter rhythmic subdivisions take priority. Attack applies to the early part of a note and release applies during gate or loop note-off. CC1 controls filter cutoff by default. Select Learn in Settings and move another controller to change the assignment.
+Hold the key for a momentary effect or enable LATCH and tap again to release. STOP clears held effects and voices. Shorter rhythmic subdivisions take priority. Attack applies to the early part of a note and release is captured at note-off. CC1 controls filter cutoff by default. Select Learn in Settings and move another controller to change the assignment.
 
 Double-click knobs to reset. Filter Type values LP, HP and BP select low-pass, high-pass and band-pass. Crusher Amount controls quantization, Hold controls downsampling and CrushMix blends the result. Delay Beats overrides Time when positive. Set Echo above zero to send to the delay. The output meter turns red at full scale. There is no mastering limiter.
 
