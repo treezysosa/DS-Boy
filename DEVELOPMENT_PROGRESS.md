@@ -150,3 +150,9 @@ Plan to isolate export requests, protect sources and existing destinations, stag
 Commit 058640a adds current variation export, original-audio rate conversion, staged batches, aggregate progress, separate cancellation and failure messages, export preference recall and a shortcut to the last destination in Explorer. Voice repeats stop before the optional six-second decay. See the [WAV guide](docs/EXPORT.md).
 
 The [Windows Release build](https://github.com/treezysosa/DS-Boy/actions/runs/51348937633) passed both CTest targets and installation verification. Verified archive integrity and checksum. FL Studio Playlist import, external drag and live CPU performance require hands-on validation. No direct Playlist insertion. Next is Phase 11 Note Lab.
+
+## Phase 11 / Note Lab
+
+Baseline 3f433fd includes a shared FFT view, basic pitch extraction, note editing, a major triad shortcut and MIDI output. SYNC transposes audition notes, selection loops use the full file, pitch detection follows strong harmonics, and edits can exceed the visible timeline.
+
+Plan to improve monophonic detection, separate audition clocks, implement phrase loops and group edits, add scale-based generation and MIDI export choices, then test generated signals, project edits, audition and exported tracks in Windows Release.

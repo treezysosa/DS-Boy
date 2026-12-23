@@ -88,8 +88,14 @@ struct Processor : AudioProcessor, private Timer {
     void publish(bool auditionSelection = false) {
         model.bank = jlimit(0, jmax(0, (int(model.cuts.size()) - 2) / 21), model.bank);
         auto sorted = model;
-        if (auditionSelection && !preview.empty())
+        if (auditionSelection && !preview.empty()) {
             sorted.notes = preview;
+            sorted.phraseStart = model.sample->duration();
+            for (const auto &note : preview) {
+                sorted.phraseStart = jmin(sorted.phraseStart, note.start);
+                sorted.phraseEnd = jmax(sorted.phraseEnd, note.start + note.length);
+            }
+        }
         sorted.revision = ++serial;
         std::sort(sorted.notes.begin(), sorted.notes.end(),
                   [](auto a, auto b) { return a.start < b.start; });
@@ -368,6 +374,7 @@ struct Processor : AudioProcessor, private Timer {
     void releaseResources() override {}
     uint64 last = 0, serial = 0;
     std::array<const Note *, 32> sounding{};
+    std::array<double, 32> ages{};
     size_t nextNote = 0;
     double expected = -1;
 
@@ -449,6 +456,9 @@ struct Processor : AudioProcessor, private Timer {
         float peaks[2]{};
         double t = labTime.load();
         bool run = playing.load();
+        const double labSpeed = settings[34] > .5 ? bpm / p->tempo : 1.;
+        const double stopAt =
+            p->phraseEnd > p->phraseStart ? p->phraseEnd : (p->sample ? p->sample->duration() : 0.);
         for (int i = 0; i < audio.getNumSamples(); i++) {
             while (it != midi.end() && (*it).samplePosition <= i) {
                 auto meta = *it++;
@@ -508,23 +518,33 @@ struct Processor : AudioProcessor, private Timer {
                     if (n.start + n.length <= t)
                         continue;
                     auto it = std::find(sounding.begin(), sounding.end(), nullptr);
-                    if (it != sounding.end())
+                    if (it != sounding.end()) {
                         *it = &n;
-                }
-                for (auto &n : sounding)
-                    if (n) {
-                        if (t >= n->start + n->length)
-                            n = nullptr;
-                        else
-                            y += synth(n->key, t - n->start) * n->velocity / 127.f *
-                                 float(jmin(1., (n->start + n->length - t) * 200));
+                        ages[size_t(it - sounding.begin())] = (t - n.start) / labSpeed;
                     }
-                t += (settings[34] > .5 ? bpm / p->tempo : 1) / engine.sr;
+                }
+                for (size_t voice = 0; voice < sounding.size(); ++voice) {
+                    auto &n = sounding[voice];
+                    if (!n)
+                        continue;
+                    if (t >= n->start + n->length)
+                        n = nullptr;
+                    else {
+                        // The host changes event timing. Oscillators advance in output seconds.
+                        y += synth(n->key, ages[voice]) * n->velocity / 127.f *
+                             float(jmin(1., (n->start + n->length - t) * 200 / labSpeed));
+                        ages[voice] += 1 / engine.sr;
+                    }
+                }
+                t += labSpeed / engine.sr;
                 expected = t;
-                if (t >= p->sample->duration()) {
-                    t = 0;
-                    if (!labLoop) {
+                if (t >= stopAt) {
+                    expected = -1;
+                    if (labLoop)
+                        t = p->phraseStart + fmod(t - stopAt, stopAt - p->phraseStart);
+                    else {
                         run = false;
+                        labTime = stopAt;
                         playing = false;
                     }
                 }
@@ -620,6 +640,7 @@ AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new Processor; }
 #include "Export.h"
 #include "Theme.h"
 #include "Wave.h"
+#include "Patterns.h"
 #include "Lab.h"
 #include "LabWindow.h"
 #include "PresetFiles.h"

@@ -5,11 +5,21 @@ struct Lab : Component, Surface, private Timer {
     double zoom = 1, left = 0, gain = 1;
     int base = 36, rows = 48, drag = -1;
     bool resize = false;
+    int downX = 0, downKey = 0;
+    double cue = -1;
+    double minConfidence = .55;
+    TextButton threshold;
+    void showConfidence() {
+        threshold.setButtonText("GRAB  " + String(roundToInt(minConfidence * 100)) + "%");
+    }
+#include "LabTools.h"
     Sample *last = nullptr;
     int version = -1;
     void recall() {
         version = p.restoredVersion;
         auto t = p.params.state;
+        minConfidence = jlimit(0., 1., double(t.getProperty("grabConfidence", .55)));
+        showConfidence();
         gain = jlimit(.25, 4., double(t.getProperty("labGain", 1)));
         zoom = jlimit(1., 128., double(t.getProperty("labZoom", 1)));
         rows = jlimit(24, 96, int(t.getProperty("labRows", 48)));
@@ -21,6 +31,7 @@ struct Lab : Component, Surface, private Timer {
     }
     void save() {
         auto t = p.params.state;
+        t.setProperty("grabConfidence", minConfidence, nullptr);
         t.setProperty("labGain", gain, nullptr);
         t.setProperty("labZoom", zoom, nullptr);
         t.setProperty("labRows", rows, nullptr);
@@ -37,7 +48,7 @@ struct Lab : Component, Surface, private Timer {
     Lab(Processor &proc) : Surface(proc) {
         setLookAndFeel(&skin);
         StringArray names = {"PLAY",   "STOP",     "LOOP",   "QUICK GRAB", "PIANO",  "SYNTH",
-                             "MUTE",   "QUANTIZE", "CHORD",  "UNDO",       "REDO",   "MIDI",
+                             "MUTE",   "QUANTIZE", "CREATE", "UNDO",       "REDO",   "MIDI",
                              "COPY",   "PASTE",    "DELETE", "GAIN +",     "GAIN -", "ZOOM +",
                              "ZOOM -", "OCT +",    "OCT -",  "RANGE"};
         for (auto name : names) {
@@ -50,6 +61,17 @@ struct Lab : Component, Surface, private Timer {
                 save();
             };
         }
+        addAndMakeVisible(threshold);
+        threshold.onClick = [this] {
+            menu(this, {"Include all estimates", "Minimum 55%", "Minimum 70%", "Minimum 85%"},
+                 [this](int id) {
+                     minConfidence = id == 1 ? 0. : id == 2 ? .55 : id == 3 ? .70 : .85;
+                     showConfidence();
+                     save();
+                 });
+        };
+        for (int index : {0, 3, 8, 11})
+            buttons[index]->setColour(TextButton::buttonColourId, index == 0 || index == 3 ? mint : violet);
         buttons[11]->addMouseListener(this, false);
         recall();
         startTimerHz(24);
@@ -61,14 +83,21 @@ struct Lab : Component, Surface, private Timer {
         if (last != p.model.sample.get()) {
             last = p.model.sample.get();
             display = {};
+            cue = -1;
             undo.clear();
             redo.clear();
             selected.clear();
             drag = -1;
         }
+        buttons[0]->setToggleState(p.playing.load(), dontSendNotification);
+        buttons[9]->setEnabled(!undo.empty());
+        buttons[10]->setEnabled(!redo.empty());
+        for (int i = 4; i <= 6; ++i)
+            buttons[i]->setToggleState(p.sound == (i == 6 ? 0 : i - 3), dontSendNotification);
         repaint();
     }
     void resized() override {
+        threshold.setBounds(6, getHeight() - 25, 100, 23);
         int i = 0;
         for (auto *b : buttons) {
             int w = (getWidth() - 20) / 11;
@@ -77,6 +106,9 @@ struct Lab : Component, Surface, private Timer {
         }
     }
     void remember() {
+        p.playing = false;
+        if (undo.size() >= 64)
+            undo.erase(undo.begin());
         undo.push_back(p.model.notes);
         redo.clear();
     }
@@ -94,13 +126,15 @@ struct Lab : Component, Surface, private Timer {
                 start = jmin(start, n[i].start);
             }
             p.publish(true);
-            p.labTime = selected.empty() ? left * m.sample->duration() : start;
+            p.labTime = selected.empty() ? (cue >= 0 ? cue : left * m.sample->duration()) : start;
             p.playing = true;
             return;
         }
         case 1:
             p.playing = false;
             p.preview.clear();
+            p.labTime = 0;
+            cue = -1;
             return;
         case 2:
             p.labLoop = !p.labLoop;
@@ -108,7 +142,10 @@ struct Lab : Component, Surface, private Timer {
             return;
         case 3:
             remember();
-            n = m.sample->notes;
+            n.clear();
+            for (auto note : m.sample->notes)
+                if (note.confidence >= minConfidence)
+                    n.push_back(note);
             selected.clear();
             break;
         case 4:
@@ -118,25 +155,24 @@ struct Lab : Component, Surface, private Timer {
             return;
         case 7:
             remember();
-            for (auto &a : n) {
+            for (int i = 0; i < int(n.size()); ++i) {
+                if (!selected.empty() && !chosen(i))
+                    continue;
+                auto &a = n[i];
                 double tick = 15 / m.tempo * (p.raw[36]->load() > .5 ? 2. / 3 : 1.);
                 a.start = jmax(0., m.offset + round((a.start - m.offset) / tick) * tick);
+                bounded(a);
             }
             break;
-        case 8: {
-            remember();
-            Note root = selected.empty() ? Note{60, left * m.sample->duration(), 60 / m.tempo}
-                                         : n[selected.front()];
-            if (selected.empty())
-                n.push_back(root);
-            selected.clear();
-            for (int k : {4, 7}) {
-                auto a = root;
-                a.key = jmin(119, a.key + k);
-                n.push_back(a);
-            }
-            break;
-        }
+        case 8:
+            menu(this,
+                 {"Major triad", "Minor triad", "Major seventh", "I - V - vi - IV",
+                  "Minor pentatonic melody", "Bass / roots and octaves"},
+                 [this, source = m.sample](int kind) {
+                     if (source == p.model.sample)
+                         generate(kind);
+                 });
+            return;
         case 9:
         case 10: {
             auto &a = id == 9 ? undo : redo;
@@ -150,10 +186,7 @@ struct Lab : Component, Surface, private Timer {
             break;
         }
         case 11:
-            choose(this, "Export MIDI", "*.mid", true, [this](File f) {
-                p.lastMidi = f.withFileExtension("mid");
-                buttons[11]->setButtonText(writeMidi(p.model, p.lastMidi) ? "SAVED" : "FAILED");
-            });
+            midiMenu();
             return;
         case 12:
             clipboard.clear();
@@ -161,9 +194,16 @@ struct Lab : Component, Surface, private Timer {
                 clipboard.push_back(n[i]);
             return;
         case 13:
+            if (clipboard.empty())
+                return;
             remember();
+            selected.clear();
             for (auto a : clipboard) {
                 a.start += 60 / m.tempo;
+                if (a.start >= m.sample->duration())
+                    continue;
+                bounded(a);
+                selected.push_back(int(n.size()));
                 n.push_back(a);
             }
             break;
@@ -194,6 +234,7 @@ struct Lab : Component, Surface, private Timer {
             base = jmin(base, 120 - rows);
             return;
         }
+        p.playing = false;
         p.publish();
     }
     int top() const { return 94; }
@@ -251,13 +292,25 @@ struct Lab : Component, Surface, private Timer {
         Graphics::ScopedSaveState save(g);
         g.reduceClipRegion(60, 70, w - 60, getHeight() - 70);
         double step = 60 / p.model.tempo;
+        const int beats = jlimit(3, 4, int(p.params.state.getProperty("meter", 4)));
+        const int division = p.raw[36]->load() > .5f ? 6 : 4;
+        const double now = p.playing ? p.labTime.load()
+                                     : (p.previewing || p.soundingKey >= 0 ? p.head.load() * s->duration()
+                                                                           : p.labTime.load());
         for (double t = p.model.offset; t < s->duration(); t += step) {
             int col = x(t);
             if (col < 60)
                 continue;
             if (col > w)
                 break;
-            g.setColour(muted.withAlpha(.4f));
+            if (x(t + step) - col > division * 7) {
+                g.setColour(muted.withAlpha(.14f));
+                for (int sub = 1; sub < division; ++sub)
+                    g.drawVerticalLine(x(t + step * sub / division), float(top() + h()),
+                                       float(top() + 2 * h()));
+            }
+            g.setColour(int(round((t - p.model.offset) / step)) % beats == 0 ? mint.withAlpha(.55f)
+                                                                             : muted.withAlpha(.4f));
             g.drawVerticalLine(col, 94.f, float(top() + 2 * h()));
             if (x(t + step) - col > 40 || int(round((t - p.model.offset) / step)) % 8 == 0)
                 label(g, {col, 72, 48, 20}, String(t, 2), muted, 11);
@@ -266,19 +319,29 @@ struct Lab : Component, Surface, private Timer {
         for (auto n : p.model.notes) {
             if (n.key >= base && n.key < base + rows)
                 box(g, rect(n),
-                    std::find(selected.begin(), selected.end(), i) != selected.end() ? paper
+                    p.playing && now >= n.start && now < n.start + n.length ? violet
+                    : chosen(i)                                             ? paper
                     : n.confidence < .8 ? Colours::orange
                                         : mint.withAlpha(.3f + .7f * n.velocity / 127.f),
                     2);
             ++i;
         }
         g.setColour(violet);
-        g.drawVerticalLine(x(p.labTime), 94.f, float(top() + 2 * h()));
-        label(g, {60, getHeight() - 25, w - 60, 24},
-              String(int(p.model.notes.size())) + " NOTES    /    " + String(p.model.tempo, 1) +
-                  " BPM    /    Wheel scroll    /    Shift + wheel velocity    /    Drag right edge to "
-                  "resize    /    Orange = uncertain",
-              muted, 12);
+        g.drawVerticalLine(x(now), 94.f, float(top() + 2 * h()));
+        String detail =
+            String(int(p.model.notes.size())) + " NOTES    /    " + String(p.model.tempo, 1) + " BPM";
+        if (p.raw[34]->load() > .5f)
+            detail += "   >   " + String(p.tempo.load(), 1) + " BPM";
+        if (!selected.empty() && selected.front() < int(p.model.notes.size())) {
+            const auto &n = p.model.notes[selected.front()];
+            detail += "    /    " + String(int(selected.size())) + " SELECTED    /    " +
+                      MidiMessage::getMidiNoteName(n.key, true, true, 5) + "    " + String(n.start, 3) +
+                      " s    +" + String(n.length, 3) + " s    VEL " + String(n.velocity) + "    " +
+                      String(roundToInt(n.confidence * 100)) + "%";
+        } else
+            detail += "    /    Shift + click to select    /    Shift + wheel velocity    /    Orange = "
+                      "uncertain";
+        label(g, {112, getHeight() - 25, w - 120, 24}, detail, muted, 12);
     }
     void mouseWheelMove(const MouseEvent &e, const MouseWheelDetails &d) override {
         timerCallback();
@@ -297,19 +360,33 @@ struct Lab : Component, Surface, private Timer {
         timerCallback();
         if (e.eventComponent != this)
             return;
+        if (p.model.sample && e.x >= 60 && e.y >= 70 && e.y < top()) {
+            p.playing = false;
+            cue = time(e.x);
+            p.labTime = cue;
+            selected.clear();
+            left = jlimit(0., 1 - 1 / zoom, left);
+            return;
+        }
         if (!p.model.sample || e.y < top() || e.y >= top() + 2 * h())
             return;
-        int k = pitch(e.y);
+        downX = e.x;
+        int k = downKey = pitch(e.y);
         p.audition = k;
         if (e.x < 60)
             return;
         auto &notes = p.model.notes;
-        if (!e.mods.isShiftDown())
-            selected.clear();
+
         for (int i = int(notes.size()) - 1; i >= 0; i--)
             if (e.y >= top() + h() && rect(notes[i]).contains(e.getPosition())) {
-                if (std::find(selected.begin(), selected.end(), i) == selected.end())
+                if (!chosen(i)) {
+                    if (!e.mods.isShiftDown())
+                        selected.clear();
                     selected.push_back(i);
+                } else if (e.mods.isShiftDown()) {
+                    selected.erase(std::find(selected.begin(), selected.end(), i));
+                    return;
+                }
                 if (e.mods.isRightButtonDown()) {
                     action(14);
                     return;
@@ -319,10 +396,15 @@ struct Lab : Component, Surface, private Timer {
                 resize = e.x >= rect(notes[i]).getRight() - 5;
                 return;
             }
+        if (!e.mods.isShiftDown())
+            selected.clear();
+        if (e.mods.isRightButtonDown())
+            return;
         remember();
         drag = int(notes.size());
         selected.push_back(drag);
         notes.push_back({k, time(e.x), 30 / p.model.tempo});
+        bounded(notes.back());
         resize = true;
         p.publish();
     }
@@ -333,15 +415,8 @@ struct Lab : Component, Surface, private Timer {
                                                                  this);
             return;
         }
-        if (drag < 0 || drag >= int(p.model.notes.size()))
-            return;
-        auto &n = p.model.notes[drag];
-        if (resize)
-            n.length = jmax(.02, time(e.x) - n.start);
-        else {
-            n.start = jmax(0., time(e.x));
-            n.key = jlimit(24, 119, pitch(jmax(top(), e.y)));
-        }
+        if (last == p.model.sample.get())
+            dragGroup(e.x, e.y);
     }
     void mouseUp(const MouseEvent &) override {
         if (drag >= 0)

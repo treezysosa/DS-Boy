@@ -1,3 +1,4 @@
+#include "Pitch.h"
 #include "Tempo.h"
 struct Note {
     int key;
@@ -57,49 +58,33 @@ struct Sample {
             last = peak;
             if (int64(i) * width / frames != int64(i + 1) * width / frames || i == 0) {
                 for (int n = 0; n < 96; n++) {
-                    int bin =
-                        jlimit(1, 2047, int(round(MidiMessage::getMidiNoteInHertz(n + 24) * 4096 / rate)));
-                    float v = jlimit(0.f, 1.f, float(log1p(buf[bin]) / 6));
+                    const double target = MidiMessage::getMidiNoteInHertz(n + 24) * 4096 / rate;
+                    int lo = jlimit(1, 2047, int(round(target * .97153)));
+                    int hi = jlimit(lo, 2047, int(round(target * 1.0293)));
+                    float energy =
+                        target >= 2048 ? 0.f : *std::max_element(buf.begin() + lo, buf.begin() + hi + 1);
+                    float v = jlimit(0.f, 1.f, float(log1p(energy) / 6));
                     spectrum.setPixelAt(int64(i) * width / frames, 95 - n,
                                         Colour::fromHSV(.65f - .55f * v, .85f, v, 1.f));
                 }
             }
-            if (i % 4 == 0 && peak > .015f) {
-                int best = 1;
-                float sum = 0;
-                for (int k = 2; k < jmin(2047, int(2200 * 4096 / rate)); k++) {
-                    sum += buf[k];
-                    if (buf[k] > buf[best])
-                        best = k;
-                }
-                while (best > 10 && buf[best / 2] > .45f * buf[best])
-                    best /= 2;
-                double hz = best * rate / 4096;
-                if (hz < 45 || sum < .01)
+            if (i % 2 == 0 && peak > .012f) {
+                int strongest = int(std::max_element(buf.begin() + 1, buf.begin() + 2048) - buf.begin());
+                auto pitch = detectPitch(data.getReadPointer(analysisChannel, p), size() - p, rate,
+                                         strongest * rate / 4096);
+                if (pitch.key < 0)
                     continue;
-                int lag = int(rate / hz), period = lag;
-                double score = 0;
-                for (int t = jmax(1, lag - lag / 12); t <= lag + lag / 12; t++) {
-                    double xy = 0, xx = .000001;
-                    for (int k = 0; k < 1024; k += 2) {
-                        float a = at(analysisChannel, p + k), b = at(analysisChannel, p + k + t);
-                        xy += 2 * a * b;
-                        xx += a * a + b * b;
-                    }
-                    if (xy / xx > score) {
-                        score = xy / xx;
-                        period = t;
-                    }
-                }
-                int key = int(round(69 + 12 * log2(rate / period / 440)));
-                double time = p / rate;
-                if (score > .55 && key >= 24 && key < 120) {
-                    if (!notes.empty() && notes.back().key == key &&
-                        time - notes.back().start - notes.back().length < .025)
-                        notes.back().length = time - notes.back().start + .04;
-                    else
-                        notes.push_back({key, time, .04, 100, float(score)});
-                }
+                const double time = p / rate, length = 2 * hop / rate;
+                const int velocity = jlimit(1, 127, int(127 * sqrt(peak)));
+                if (!notes.empty() && notes.back().key == pitch.key &&
+                    time - notes.back().start - notes.back().length < .012) {
+                    auto &n = notes.back();
+                    n.confidence =
+                        float((n.confidence * n.length + pitch.confidence * length) / (n.length + length));
+                    n.length = time - n.start + length;
+                    n.velocity = jmax(n.velocity, velocity);
+                } else
+                    notes.push_back({pitch.key, time, length, velocity, pitch.confidence});
             }
         }
         notes.erase(std::remove_if(notes.begin(), notes.end(), [](auto n) { return n.length < .07; }),

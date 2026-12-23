@@ -206,15 +206,16 @@ void launchExport(Processor &p, WaveExport request) {
                   }),
                   true);
 }
-bool writeMidi(Project s, File file) {
+bool writeMidi(const Project &s, File file, int meter = 4) {
     MidiFile midi;
     MidiMessageSequence seq;
     midi.setTicksPerQuarterNote(960);
     seq.addEvent(MidiMessage::tempoMetaEvent(int(60000000 / s.tempo)));
+    seq.addEvent(MidiMessage::timeSignatureMetaEvent(meter, 4));
     for (auto n : s.notes) {
         auto on = MidiMessage::noteOn(1, n.key, (uint8)n.velocity), off = MidiMessage::noteOff(1, n.key);
-        on.setTimeStamp(n.start * s.tempo * 16);
-        off.setTimeStamp((n.start + n.length) * s.tempo * 16);
+        on.setTimeStamp(round(n.start * s.tempo * 16));
+        off.setTimeStamp(jmax(on.getTimeStamp() + 1., round((n.start + n.length) * s.tempo * 16)));
         seq.addEvent(on);
         seq.addEvent(off);
     }
