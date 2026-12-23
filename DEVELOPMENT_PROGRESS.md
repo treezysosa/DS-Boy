@@ -190,3 +190,9 @@ Commits 1d4b5ab and 9c19826 add ten color palettes with live preview, cancel, de
 ## Phase 14 / Windows validation
 
 Baseline c1a7f1c installs both formats unconditionally and tests registration. Plan to reduce per-voice work, exercise two instances across buffer sizes, validate the installed VST3 with pluginval, add optional shortcuts and offline documentation, then test removal and preservation of user files. Physical devices and FL Studio require a Windows workstation.
+
+### Phase 14 result
+
+Build f005964 passed both Windows CTest targets, installed VST3 pluginval level 5, 18 dual-instance playback configurations and full and selective install/uninstall checks. See [test results](VALIDATION.md) and [setup guide](docs/INSTALL.md). The DSP loop now respects the configured voice limit, shares pitch conversion across voices and skips unused filter modulation. Standalone fallback tempo has an independent selector. ASIO configuration requires a local SDK.
+
+Status is engineering preview. Next verify FL Studio on physical Windows machines, test WASAPI, MIDI and optional ASIO, profile long sessions, check other hosts and complete licensing and code signing review. Those checks remain open.

@@ -123,3 +123,19 @@ An actual multi-monitor DPI transition and FL Studio wrapper behavior still need
 tests/Skins.h captures all ten skins in both workspaces, compares control bounds, verifies the original spectrum and serialized project state, and compares stereo output sample by sample with a second instance during playback. It also checks preview cancellation, preference persistence, 16 successive randomized starts, editor reopening and default restoration. See the [gallery](docs/Skins.png) and [picker](docs/SkinPicker.png).
 
 These checks use synthetic audio and an isolated preferences file. FL Studio, physical hardware and simultaneous multi-process startup remain untested.
+
+## Phase 14 Windows x64 preview f005964
+
+[Windows Server 2022 runner](https://github.com/treezysosa/DS-Boy/actions/runs/51357907539) built MSVC Release x64. Both CTest targets passed. The installed bundle passed Tracktion pluginval 1.0.4 at strictness 5, seed 0x3064074. See pluginval.txt in the [ZIP](https://github.com/treezysosa/DS-Boy/actions/runs/51357907539/artifacts/17673781184). Verified archive integrity and SHA-256 `505686573db33fb5fcef4cf7d13ba09ca8309b34a3e5f6d863785f035e4a0771`.
+
+Two processors played staggered looped notes using the synthetic pulse sample. Each combination checked independent starts, sustained voice activity and finite stereo output. The table shows elapsed milliseconds spent in both callbacks combined for about one second of audio. This is a light offline workload. It does not establish worst-case performance or device latency.
+
+| Hz / frames | 32 | 64 | 127 | 256 | 512 | 1024 |
+|---|---:|---:|---:|---:|---:|---:|
+| 44100 | 13.86 | 13.28 | 12.93 | 12.98 | 13.09 | 12.86 |
+| 48000 | 14.70 | 14.30 | 14.21 | 14.02 | 13.87 | 14.77 |
+| 96000 | 26.27 | 25.47 | 24.61 | 24.25 | 23.68 | 24.73 |
+
+Silent full, VST3-only and standalone-only installation and removal passed. The workflow checked the manual, desktop shortcut selection, preservation of a preset marker and a WAV checksum. For reproduction see README.md and .github/workflows/windows.yml.
+
+Pending manual verification on Windows 10 and 11 includes normal-user launch, device changes, mixed-DPI screens, long sessions, high polyphony and project recall. Run [the FL Studio checklist](docs/INSTALL.md) first, then repeat the instrument workflow in Ableton Live, Studio One, Cubase, REAPER and Bitwig Studio. No DAW or hardware compatibility is certified. The optional ASIO configuration was not built. Review licensing and signing before distribution.
