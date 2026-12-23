@@ -8,7 +8,7 @@ bool renderWave(Processor &owner, Project s, Values v, File file, int index, int
     e.event(s, {60, 1, index});
     auto voice = e.voices[0];
     double speed = v[7] * (v[34] ? bpm / s.tempo : 1) * (v[37] ? 1 : exp2((v[5] + v[6] / 100) / 12.));
-    int64 frames = int64((voice.end - voice.begin) * rate / (s.sample->rate * speed) *
+    int64 frames = int64(double(voice.end - voice.begin) * rate / (s.sample->rate * speed) *
                          ((fx & 128) ? 2 : 1) / ((fx & 256) ? 2 : 1)) +
                    (tail ? rate * 6 : 0);
     float peak = 0;

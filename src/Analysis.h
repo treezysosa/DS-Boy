@@ -17,7 +17,8 @@ struct Sample {
     float at(int c, int i) const {
         return data.getSample(jmin(c, data.getNumChannels() - 1), jlimit(0, size() - 1, i));
     }
-    bool analyse(ThreadPoolJob *job, int begin, int end, std::atomic<int> &progress) {
+    bool analyse(ThreadPoolJob *job, int begin, int end, std::atomic<int> &progress,
+                 std::atomic<int> *generation = nullptr, int token = 0) {
         int hop = int(rate / 100), frames = (size() + hop - 1) / hop;
         int width = jmin(frames, 4096);
         spectrum = Image(Image::RGB, width, 96, true);
@@ -26,7 +27,7 @@ struct Sample {
         std::array<float, 2048> prev{};
         float last = 0;
         for (int i = 0; i < frames; i++) {
-            if (job->shouldExit())
+            if (job->shouldExit() || (generation && generation->load() != token))
                 return false;
             progress = 100 * i / frames;
             int p = i * hop;
@@ -45,12 +46,12 @@ struct Sample {
             }
             flux.push_back(change / 4096 + jmax(0.f, peak - last));
             last = peak;
-            if (i * width / frames != (i + 1) * width / frames || i == 0) {
+            if (int64(i) * width / frames != int64(i + 1) * width / frames || i == 0) {
                 for (int n = 0; n < 96; n++) {
                     int bin =
                         jlimit(1, 2047, int(round(MidiMessage::getMidiNoteInHertz(n + 24) * 4096 / rate)));
                     float v = jlimit(0.f, 1.f, float(log1p(buf[bin]) / 6));
-                    spectrum.setPixelAt(i * width / frames, 95 - n,
+                    spectrum.setPixelAt(int64(i) * width / frames, 95 - n,
                                         Colour::fromHSV(.65f - .55f * v, .85f, v, 1.f));
                 }
             }

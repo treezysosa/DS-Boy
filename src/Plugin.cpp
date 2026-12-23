@@ -124,7 +124,7 @@ struct Processor : AudioProcessor, private Timer {
                             sample->data.setSize(int(reader->numChannels), int(reader->lengthInSamples));
                             ok = reader->read(&sample->data, 0, sample->size(), 0, true, true);
                             if (ok && generation == token)
-                                ok = sample->analyse(job, begin, end, progress);
+                                ok = sample->analyse(job, begin, end, progress, &generation, token);
                         }
                         ScopedLock l(lock);
                         if (token != generation)
@@ -307,3 +307,6 @@ AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new Processor; }
 #include "Wave.h"
 #include "Lab.h"
 #include "Editor.h"
+#if DS_CHECKS
+#include "../tests/Checks.h"
+#endif

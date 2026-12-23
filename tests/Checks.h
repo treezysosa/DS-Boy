@@ -1,0 +1,86 @@
+#include <iostream>
+#define VERIFY(x)                                                                                          \
+    do {                                                                                                   \
+        if (!(x)) {                                                                                        \
+            std::cerr << "Failed line " << __LINE__ << " : " << #x << std::endl;                           \
+            return 1;                                                                                      \
+        }                                                                                                  \
+    } while (false)
+int testInstrument() {
+    ScopedJuceInitialiser_GUI runtime;
+    AudioFormatManager fm;
+    fm.registerBasicFormats();
+    auto directory = File::getCurrentWorkingDirectory().getChildFile("tests");
+    for (String ext : {"wav", "aiff", "flac", "ogg", "mp3"}) {
+        std::unique_ptr<AudioFormatReader> r(fm.createReaderFor(directory.getChildFile("tone." + ext)));
+        VERIFY(r && r->lengthInSamples >= 8192);
+        AudioBuffer<float> b(1, 8192);
+        VERIFY(r->read(&b, 0, 8192, 0, true, false));
+        VERIFY(b.getMagnitude(0, 8192) > .02);
+        std::cout << "Decoded " << ext << std::endl;
+    }
+    Processor proc;
+    proc.prepareToPlay(48000, 512);
+    auto editor = std::unique_ptr<AudioProcessorEditor>(proc.createEditor());
+    editor->setSize(1080, 720);
+    auto image = editor->createComponentSnapshot(editor->getLocalBounds());
+    VERIFY(image.isValid());
+    auto &project = proc.model;
+    auto s = project.sample = std::make_shared<Sample>();
+    s->rate = 48000;
+    s->data.setSize(1, 192000);
+    for (int i = 0; i < s->size(); i++)
+        s->data.setSample(
+            0, i, i % 24000 < 9600 ? float(.7 * sin(i * 440 * MathConstants<double>::twoPi / 48000)) : 0);
+    Processor::Job job([](auto *) {});
+    std::atomic<int> percent{};
+    VERIFY(s->analyse(&job, 0, 0, percent));
+    VERIFY(std::abs(s->bpm - 120) < 1);
+    VERIFY(!s->notes.empty() && s->notes.front().key == 69);
+    project.notes = s->notes;
+    project.chop(5, 8, 1, .01, 0, 0, 1);
+    VERIFY(project.cuts.size() == 9 && project.cuts[1] == 24000);
+    proc.publish();
+    int white = 0, black = 0;
+    for (int k = 60; k < 96; k++) {
+        if (mapping(k) > 0) {
+            ++white;
+            VERIFY(mapping(k) == white);
+        } else {
+            ++black;
+            VERIFY(mapping(k) == -black);
+        }
+    }
+    VERIFY(white == 21 && black == 15);
+    AudioBuffer<float> audio(2, 512);
+    MidiBuffer events;
+    events.addEvent(MidiMessage::noteOn(1, 60, 1.f), 128);
+    proc.processBlock(audio, events);
+    VERIFY(audio.getMagnitude(0, 128) == 0 && audio.getMagnitude(128, 384) > .1);
+    auto settings = proc.values();
+    for (int k = 60; k < 96; k++)
+        if (mapping(k) < 0) {
+            Engine e;
+            e.prepare(48000, settings);
+            e.event(project, {k, 1});
+            e.event(project, {60, 1, -2});
+            VERIFY(e.fx == (1 << (-mapping(k) - 1)));
+            for (int i = 0; i < 30000; i++) {
+                float out[2]{};
+                e.frame(project, settings, 120, out);
+                VERIFY(std::isfinite(out[0]) && std::isfinite(out[1]));
+            }
+            e.event(project, {k, 0});
+            VERIFY(e.fx == 0);
+        }
+    TemporaryFile wav(".wav"), mid(".mid");
+    VERIFY(renderWave(proc, project, settings, wav.getFile(), -2, 48000, 24, false, false, 120, 0));
+    std::unique_ptr<AudioFormatReader> result(fm.createReaderFor(wav.getFile()));
+    VERIFY(result && result->lengthInSamples == 192000 && result->bitsPerSample == 24);
+    VERIFY(writeMidi(project, mid.getFile()));
+    MidiFile midi;
+    FileInputStream input(mid.getFile());
+    VERIFY(midi.readFrom(input) && midi.getNumTracks() == 1);
+    std::cout << "DS BOY checks passed" << std::endl;
+    return 0;
+}
