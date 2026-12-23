@@ -1,6 +1,6 @@
 void presets() {
     menu(this,
-         {"Factory • Default", "Factory • Dust", "Factory • Wide Dub", "Save project preset",
+         {"Factory / Default", "Factory / Dust", "Factory / Wide Dub", "Save project preset",
           "Open project preset"},
          [this](int n) {
              if (n <= 3) {

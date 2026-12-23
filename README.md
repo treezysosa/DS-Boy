@@ -1,1 +1,65 @@
-# DS-Boy
+# DS BOY
+
+A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
+
+## Download and install
+
+Open [Windows Actions](https://github.com/treezysosa/DS-Boy/actions/workflows/windows.yml), select the latest successful tested build, and download **DS-Boy-x64** under Artifacts. GitHub may require sign-in. Extract the ZIP before launching anything.
+
+* Install the [Microsoft Visual C++ x64 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) if needed. The plugin and standalone use the dynamic MSVC runtime.
+* Run **DS-Boy-Setup.exe** to install the standalone application and the VST3 bundle. The installer is unsigned. Check the source and provenance before running binaries.
+* To install manually, copy the entire **DS BOY.vst3** folder into `C:\Program Files\Common Files\VST3`. Keep the Contents folder intact.
+* In FL Studio, choose **Options → Manage plugins → Find installed plugins**. Add DS BOY to the Channel Rack as an instrument. Start with low monitor gain.
+* The standalone app uses JUCE's audio and MIDI device settings. The Windows target is x64 on Intel or AMD, Windows 10 or 11.
+
+## First loop
+
+1. Press **LOAD** or drop a mono or stereo WAV, AIFF, FLAC, Ogg Vorbis or MP3. Decoding and analysis run in the background. The limit is 60 million frames. Keep the original file available.
+2. Check the estimate against the sample. **SAMPLE BPM** is the working grid tempo. The initial manual default is 120. Low-confidence results do not set the grid. Use **BPM OPTIONS** for half, double, tap, first-beat alignment or analysis of the selected slice. **FIND BPM** reads the file again. Reanalysis preserves the working grid, so accept a new estimate explicitly.
+3. Choose a method and press **AUTO CHOP**. Equal uses bars × slices per bar. Custom uses the slices field as a total count. Grid uses slices per bar at the working tempo. Bar uses the meter in Settings. Beat uses quarter notes. BPM uses the division selector. Smart combines attack candidates with nearby rhythmic anchors. Transient uses detected attacks. Settings offers sensitivity, spacing and snap choices.
+4. Click the waveform to audition. With **EDIT** enabled, Shift-click adds a boundary, dragging moves one and right-click removes it. Wheel zooms and Shift-wheel pans. Orange ticks indicate attacks. Edits use frame indices and leave the audio unchanged.
+5. Play the white keys from MIDI 60 (FL Studio C5). **BANK** moves in sets of 21 slices. With **FULL** enabled all MIDI pitches play the full sample chromatically, rooted at 60. Black-key effects are disabled in FULL.
+6. **GATE** releases a voice on note-off, **LOOP** repeats the trimmed range while held and **REV** changes direction. Start and End are fractions of the current slice or full file. **SYNC** follows host tempo using the working sample BPM. Standalone uses Fallback, which can be set from the sample BPM in Settings. **CLEAN** uses an experimental two-grain overlap algorithm. Listen for smearing or doubling, especially on attacks.
+7. **RANDOM** offers twelve repeatable variations of the current settings. Choose Restore original in the same menu to undo those changes. **PRESETS** opens factory settings and user .dsboy project files. Use the Windows file browser to rename and manage these files.
+8. Before moving projects, use **Settings → Collect sample into Documents** to make a managed copy and wait for it to load. Save the project again. The reference is an absolute path. On another computer use LOAD to locate a missing file.
+
+## Performance keys
+
+| MIDI number | Black key action |
+| --- | --- |
+| 61 | Reverse |
+| 63, 66, 68 | Gate at quarter, eighth, sixteenth |
+| 70, 73, 75 | Roll at quarter, eighth, sixteenth |
+| 78, 80 | Half speed, double speed |
+| 82, 85 | Tape stop, grain burst |
+| 87, 90 | Filter sweep, delay throw |
+| 92, 94 | Slower attack, longer release |
+
+Hold the key for a momentary effect or enable LATCH and tap again to release. STOP clears held effects and voices. Shorter rhythmic subdivisions take priority. Attack applies to the early part of a note and release applies during gate or loop note-off. CC1 controls filter cutoff by default. Select Learn in Settings and move another controller to change the assignment.
+
+Double-click knobs to reset. Filter Type values LP, HP and BP select low-pass, high-pass and band-pass. Crusher Amount controls quantization, Hold controls downsampling and CrushMix blends the result. Delay Beats overrides Time when positive. Set Echo above zero to send to the delay. The output meter turns red at full scale. There is no mastering limiter.
+
+## Note Lab
+
+Open **NOTE LAB** to work on the same sample in a separate resizable window. The upper panel shows FFT energy on a musical scale. Click an event to add a note, or click and drag in the lower roll. Drag the right edge to change length. Shift-click selects multiple notes, Shift-wheel adjusts selected velocities and right-click deletes. Wheel scrolls horizontally. Zoom, octave and range adjust the view.
+
+**QUICK GRAB** replaces the roll with monophonic estimates. Orange notes indicate less reliable matches. Undo restores the previous roll. For best results use one clear pitched source. **CHORD** adds major thirds and fifths to a selected root. Quantize rounds starts to sixteenths. Paste shifts copied notes by a beat. PLAY auditions selected notes from the first selection, or the full roll from the left edge when nothing is selected. Select piano-like synthesis, synth or mute. MIDI saves a standard type 0 file with tempo and 960 ticks per quarter.
+
+## Export
+
+Choose the sample rate, bit depth, mono or stereo, normalization and optional six-second tail in Settings. **EXPORT WAV** renders the full processed sample, selected slice, all slices into a fresh folder or unprocessed source. The processed paths take a snapshot of current controls and effects, with loop disabled. A live MIDI performance is not recorded. Rendered tails have a fixed duration. Cancel can leave earlier completed slices in a batch.
+
+Import a saved WAV from Explorer into the Playlist or import the MIDI file into the piano roll. Dragging from an export button after saving a single file uses JUCE's Windows external drag API. Host acceptance is unverified. There is no direct Playlist insertion.
+
+## Build and test
+
+Use Visual Studio 2022 with Desktop development with C++, the Windows SDK, CMake 3.24+, Git and Inno Setup 6. The first configure fetches JUCE 8.0.6. In PowerShell from the repository root run
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DDS_CHECKS=ON
+cmake --build build --config Release --parallel 3
+.\build\Release\Checks.exe
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup.iss
+```
+
+Tests use generated A4 sine fixtures, a gated pulse sequence and in-memory MIDI. See [validation](VALIDATION.md) for scope and outstanding work. Review [JUCE licensing](https://juce.com/legal/juce-8-licence/) and applicable distribution terms before shipping. This repository does not grant a commercial JUCE licence.

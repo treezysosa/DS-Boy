@@ -1,0 +1,25 @@
+# Windows validation
+
+## Automated coverage
+
+GitHub Actions configures the x64 MSVC Release targets. The smoke suite in tests/Checks.h decodes five synthetic audio files, constructs the JUCE editor, analyzes repeated 440 Hz pulses, checks equal slicing, verifies 21 white and 15 black assignments and delivers a MIDI event at sample 128. It exercises each effect for finite output and release, then reopens a rendered WAV and a MIDI file. A successful run verifies those cases only. It does not establish perceptual quality or host compatibility.
+
+## FL Studio acceptance pass still required
+
+Run on Windows 10 and 11 with an x64 Intel and AMD PC. Record the Windows build, FL Studio version, CPU, driver, audio block size and sample rate with each result.
+
+1. Install into a clean profile. Scan in FL Studio with plugin verification enabled. Check that the instrument appears once and loads with stereo output and MIDI input. Start and quit the standalone app with and without a MIDI keyboard.
+2. Try 44.1, 48 and 96 kHz at 64, 256 and 1024 frames. Compare attack timing in live play and offline bounces. Check low notes, overlapping gates, voice stealing, bank changes, latched effects, note-off, panic and rapid automation.
+3. Load mono and stereo loops, a sustained note, silence and a long compressed file. Cancel, replace and close the editor during analysis. Confirm the newest file wins. Compare beat estimates and transient locations to labeled recordings and inspect uncertain responses.
+4. Edit boundaries, automate cutoff, save an FLP, restart FL Studio and reopen it. Check project recall, missing-file recovery, managed copies, preset browsing and multiple independent instances.
+5. Open both windows, change DPI from 100% to 200%, move between monitors and close each window. Test Quick Grab on isolated melody and polyphonic material. Verify the orange confidence markings, selection editing and MIDI import at different project tempos.
+6. Export all resolutions and channel modes. Compare lengths, sample peaks, panning, tails and normalized output against live playback. Test Explorer import, drag-out to Playlist and MIDI drag-out separately.
+7. Repeat host loading and recall in Live, Studio One, Cubase, REAPER and Bitwig. Test uninstall and confirm user samples and presets survive.
+
+## Preview boundaries
+
+* The working grid assumes a fixed tempo. Confidence is an autocorrelation score, not a calibrated probability. The meter is manually chosen. Beat mode follows the tempo grid and does not track tempo drift.
+* CLEAN is a granular prototype. Extreme ratios, interleaved effects, short loops and abrupt changes can cause artifacts. Timing, click suppression, CPU headroom and sound quality still need profiling and listening tests.
+* Quick Grab estimates one pitch at a time. It can miss short notes and confuse harmonics. Piano audition uses generated partials. Selected groups support copy, paste, velocity and deletion. Drag edits affect one note. Playback uses the sample duration.
+* The sample is memory-resident. Project restoration is asynchronous, so immediate offline bounce before loading completes can miss notes. Sample collection copies the file on demand and is not a portable embedded project. User presets use native file management.
+* Audition, file drag, standalone device handling, live window lifetime and installer behavior require interactive Windows validation. No real DAW session is part of CI.

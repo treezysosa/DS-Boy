@@ -52,7 +52,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         StringArray names = {"LOAD",     "AUTO CHOP",  "FIND BPM", "EDIT",        "FULL",
                              "SYNC",     "LOOP",       "TRIPLET",  "CLEAN",       "RANDOM",
                              "NOTE LAB", "EXPORT WAV", "PRESETS",  "SETTINGS",    "UNDO",
-                             "REDO",     "BANK −",     "BANK +",   "REV",         "GATE",
+                             "REDO",     "BANK -",     "BANK +",   "REV",         "GATE",
                              "LATCH",    "STOP",       "CLEAR",    "BPM OPTIONS", "CANCEL"};
         for (auto name : names) {
             int i = buttons.size();
@@ -72,7 +72,25 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             d->setTextBoxStyle(Slider::TextBoxBelow, false, 65, 16);
             attachments.add(
                 new AudioProcessorValueTreeState::SliderAttachment(p.params, controls[i].id, *d));
-            d->setNumDecimalPlacesToDisplay(i == 10 || i == 15 || i == 16 ? 0 : 3);
+            d->textFromValueFunction = [i](double n) {
+                if (i == 13)
+                    return String(n < .5 ? "LP" : n < 1.5 ? "HP" : "BP");
+                if (i == 10)
+                    return n >= 1000 ? String(n / 1000, 1) + "k" : String(int(n));
+                return String(n, (i == 15 || i == 16 || i == 6)   ? 0
+                                 : (i == 24 || i == 32 || i == 3) ? 3
+                                                                  : 2);
+            };
+            d->valueFromTextFunction = [i](String str) {
+                if (i == 13) {
+                    if (str.equalsIgnoreCase("HP"))
+                        return 1.;
+                    if (str.equalsIgnoreCase("BP"))
+                        return 2.;
+                }
+                return str.getDoubleValue() * (str.endsWithIgnoreCase("k") ? 1000. : 1.);
+            };
+            d->updateText();
             d->setDoubleClickReturnValue(true, controls[i].init);
         }
         for (auto *s : {&sampleTempo, &bars, &slices}) {
@@ -128,13 +146,13 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
     void filesDropped(const StringArray &files, int, int) override { open(File(files[0])); }
     void open(File f) { p.load(f, p.missing.isEmpty() ? ValueTree() : p.params.copyState()); }
     void settings() {
-        StringArray items = {"Snap • free",
-                             "Snap • beat",
-                             "Snap • attack",
-                             "Snap • zero",
-                             "Sensitivity • high",
-                             "Sensitivity • medium",
-                             "Sensitivity • low",
+        StringArray items = {"Snap / free",
+                             "Snap / beat",
+                             "Snap / attack",
+                             "Snap / zero",
+                             "Sensitivity / high",
+                             "Sensitivity / medium",
+                             "Sensitivity / low",
                              "Min 20ms",
                              "Min 100ms",
                              "Max 1s",
@@ -460,7 +478,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                   (p.render >= 0    ? "Rendering " + String(p.render.load()) + "%"
                    : p.render == -2 ? String("WAV saved")
                    : p.render == -3 ? String("Render cancelled or failed")
-                                    : String("C5  •  MIDI 60     /     BLACK KEYS   FX")),
+                                    : String("C5  /  MIDI 60     /     BLACK KEYS   FX")),
               mint);
         for (int pass : {1, -1})
             for (int i = 60; i < 96; i++) {

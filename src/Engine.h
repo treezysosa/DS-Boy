@@ -1,5 +1,6 @@
 struct Voice {
     int key = -1, begin = 0, end = 0;
+    double gate = 1;
     double pos = 0, age = 0, release = -1, ratio = 1;
     float velocity = 0;
 };
@@ -40,7 +41,7 @@ struct Engine {
         }
         if (e.velocity <= 0) {
             for (auto &v : voices)
-                if (v.key == e.key && (p[39] > .5 || p[35] > .5) && v.release < 0)
+                if (v.key == e.key && (p[39] > .5 || p[35] > .5 || (fx & 16384)) && v.release < 0)
                     v.release = 0;
             return;
         }
@@ -63,8 +64,8 @@ struct Engine {
         *v = {};
         v->key = e.key;
         v->velocity = e.velocity;
-        v->begin = a + int((b - a) * p[8]);
-        v->end = jlimit(v->begin + 1, b, a + int((b - a) * p[9]));
+        v->begin = a + int(double(b - a) * p[8]);
+        v->end = jlimit(v->begin + 1, b, a + int(double(b - a) * p[9]));
         v->ratio = full ? exp2((e.key - 60) / 12.) : 1;
         v->pos = ((p[38] > .5) != bool(fx & 1)) ? v->end - v->begin - 1 : 0;
     }
@@ -112,14 +113,10 @@ struct Engine {
                     continue;
                 }
             }
-            if (fx & 14)
-                if (fmod(clock, period / ((fx & 8)   ? 4
-                                          : (fx & 4) ? 2
-                                                     : 1)) > .5 * period /
-                                                                 ((fx & 8)   ? 4
-                                                                  : (fx & 4) ? 2
-                                                                             : 1))
-                    amp = 0;
+            double gateLength = period / ((fx & 8) ? 4 : (fx & 4) ? 2 : 1);
+            double gateTarget = (fx & 14) && fmod(clock, gateLength) > gateLength * .5 ? 0 : 1;
+            v.gate += jlimit(-500 / sr, 500 / sr, gateTarget - v.gate);
+            amp *= v.gate;
             amp *= v.velocity * jmin(1., jmin(v.pos + 1, len - v.pos) / (sample.rate * p[32]));
             for (int c = 0; c < 2; c++) {
                 auto read = [&](double pos) {

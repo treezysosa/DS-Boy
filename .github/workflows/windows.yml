@@ -11,12 +11,17 @@ jobs:
       - run: cmake --build build --config Release --parallel 3
       - run: .\build\Release\Checks.exe
       - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup.iss'
+      - name: Verify installation on the temporary Windows runner
+        run: |
+          $setup = Start-Process -FilePath .\Output\DS-Boy-Setup.exe -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
+          if ($setup.ExitCode -ne 0) {throw "Installer failed with code $($setup.ExitCode)"}
+          $plugin = "$env:CommonProgramFiles\VST3\DS BOY.vst3"
+          $app = "$env:ProgramFiles\DS BOY\DS BOY.exe"
+          if (!(Test-Path "$plugin\Contents\x86_64-win\DS BOY.vst3") -or !(Test-Path $app)) {throw 'Missing installed files'}
+          Copy-Item $plugin Output -Recurse
+          Copy-Item $app,Sampler.png,NoteLab.png,README.md,VALIDATION.md Output
       - uses: actions/upload-artifact@v4
         with:
           name: DS-Boy-x64
-          path: |
-            build/DSBoy_artefacts/Release/VST3
-            build/DSBoy_artefacts/Release/Standalone/*.exe
-            Output/*.exe
-            Sampler.png
-            NoteLab.png
+          path: Output/
+          if-no-files-found: error

@@ -63,9 +63,12 @@ struct Processor : AudioProcessor, private Timer {
         a->setValueNotifyingHost(a->convertTo0to1(value));
         a->endChangeGesture();
     }
-    void publish() {
+    std::vector<Note> preview;
+    void publish(bool auditionSelection = false) {
         model.bank = jlimit(0, jmax(0, (int(model.cuts.size()) - 2) / 21), model.bank);
         auto sorted = model;
+        if (auditionSelection && !preview.empty())
+            sorted.notes = preview;
         sorted.revision = ++serial;
         std::sort(sorted.notes.begin(), sorted.notes.end(),
                   [](auto a, auto b) { return a.start < b.start; });
@@ -166,7 +169,7 @@ struct Processor : AudioProcessor, private Timer {
                                                                                        : "Estimate  ") +
                                                            String(sample->bpm, 1) + " BPM   " +
                                                            String(int(100 * sample->confidence)) + "%"
-                                                     : "NO CLEAR BPM   •   manual grid";
+                                                     : "NO CLEAR BPM   /   manual grid";
                         };
                     }),
                     true);
@@ -251,7 +254,7 @@ struct Processor : AudioProcessor, private Timer {
         for (int i = 0; i < audio.getNumSamples(); i++) {
             while (it != midi.end() && (*it).samplePosition <= i) {
                 auto meta = *it++;
-                if (meta.numBytes <= 3) {
+                if (meta.numBytes > 0 && meta.numBytes <= 3) {
                     auto msg = meta.getMessage();
                     if (msg.isNoteOnOrOff())
                         engine.event(*p,

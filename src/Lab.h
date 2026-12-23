@@ -29,8 +29,13 @@ struct Lab : Component, Surface, private Timer {
         t.setProperty("labSound", p.sound.load(), nullptr);
         t.setProperty("labLoop", p.labLoop.load(), nullptr);
     }
+    Skin skin;
+    Image display;
+    double renderedGain = 0;
     OwnedArray<TextButton> buttons;
+    ~Lab() override { setLookAndFeel(nullptr); }
     Lab(Processor &proc) : Surface(proc) {
+        setLookAndFeel(&skin);
         StringArray names = {"PLAY",   "STOP",     "LOOP",   "QUICK GRAB", "PIANO",  "SYNTH",
                              "MUTE",   "QUANTIZE", "CHORD",  "UNDO",       "REDO",   "MIDI",
                              "COPY",   "PASTE",    "DELETE", "GAIN +",     "GAIN -", "ZOOM +",
@@ -55,6 +60,7 @@ struct Lab : Component, Surface, private Timer {
             recall();
         if (last != p.model.sample.get()) {
             last = p.model.sample.get();
+            display = {};
             undo.clear();
             redo.clear();
             selected.clear();
@@ -80,12 +86,21 @@ struct Lab : Component, Surface, private Timer {
         if (!m.sample)
             return;
         switch (id) {
-        case 0:
-            p.labTime = left * m.sample->duration();
+        case 0: {
+            p.preview.clear();
+            double start = m.sample->duration();
+            for (int i : selected) {
+                p.preview.push_back(n[i]);
+                start = jmin(start, n[i].start);
+            }
+            p.publish(true);
+            p.labTime = selected.empty() ? left * m.sample->duration() : start;
             p.playing = true;
             return;
+        }
         case 1:
             p.playing = false;
+            p.preview.clear();
             return;
         case 2:
             p.labLoop = !p.labLoop;
@@ -114,6 +129,7 @@ struct Lab : Component, Surface, private Timer {
                                          : n[selected.front()];
             if (selected.empty())
                 n.push_back(root);
+            selected.clear();
             for (int k : {4, 7}) {
                 auto a = root;
                 a.key = jmin(119, a.key + k);
@@ -203,19 +219,31 @@ struct Lab : Component, Surface, private Timer {
         }
         int w = getWidth();
         g.setImageResamplingQuality(Graphics::lowResamplingQuality);
-        g.setOpacity(float(jmin(1., gain)));
-        auto &img = s->spectrum;
-        for (int i = 0; i < ceil(gain); i++)
-            g.drawImage(img, 60, top(), w - 60, h(), int(left * img.getWidth()), 120 - base - rows,
-                        jmax(1, int(img.getWidth() / zoom)), rows);
+        if (!display.isValid() || renderedGain != gain) {
+            display = s->spectrum.createCopy();
+            renderedGain = gain;
+            if (gain != 1) {
+                Image::BitmapData pixels(display, Image::BitmapData::readWrite);
+                for (int row = 0; row < pixels.height; row++)
+                    for (int col = 0; col < pixels.width; col++) {
+                        auto value = pixels.getPixelColour(col, row);
+                        pixels.setPixelColour(
+                            col, row, value.withBrightness(jmin(1.f, value.getBrightness() * float(gain))));
+                    }
+            }
+        }
+        auto &img = display;
+        g.drawImage(img, 60, top(), w - 60, h(), int(left * img.getWidth()), 120 - base - rows,
+                    jmax(1, int(img.getWidth() / zoom)), rows);
         for (int k = base; k < base + rows; k++) {
             bool black = MidiMessage::isMidiNoteBlack(k);
             int row = y(k) + h();
             box(g, {0, row, 59, h() / rows}, black ? panel : paper, 0);
             if (k % 12 == 0) {
-                label(g, {0, row, 58, 12}, MidiMessage::getMidiNoteName(k, true, true, 5), ink, 11);
-                label(g, {0, y(k), 58, 12}, String(int(MidiMessage::getMidiNoteInHertz(k))) + " Hz", mint,
-                      11);
+                box(g, {1, row - 6, 56, 12}, mint, 1);
+                label(g, {0, row - 6, 58, 12}, MidiMessage::getMidiNoteName(k, true, true, 5), ink, 11);
+                label(g, {0, y(k) - 6, 58, 12}, String(int(MidiMessage::getMidiNoteInHertz(k))) + " Hz",
+                      mint, 11);
             }
             g.setColour(black ? panel : Colour(0xff303747));
             g.fillRect(60, row, w - 60, h() / rows - 1);
@@ -247,9 +275,9 @@ struct Lab : Component, Surface, private Timer {
         g.setColour(violet);
         g.drawVerticalLine(x(p.labTime), 94.f, float(top() + 2 * h()));
         label(g, {60, getHeight() - 25, w - 60, 24},
-              String(int(p.model.notes.size())) + " NOTES    •    " + String(p.model.tempo, 1) +
-                  " BPM    /    Wheel scroll    •    Shift + wheel velocity    •    Drag right edge to "
-                  "resize    •    Orange = uncertain",
+              String(int(p.model.notes.size())) + " NOTES    /    " + String(p.model.tempo, 1) +
+                  " BPM    /    Wheel scroll    /    Shift + wheel velocity    /    Drag right edge to "
+                  "resize    /    Orange = uncertain",
               muted, 12);
     }
     void mouseWheelMove(const MouseEvent &e, const MouseWheelDetails &d) override {
