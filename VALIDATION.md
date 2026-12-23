@@ -35,3 +35,9 @@ ZIP SHA-256 is `8baf1c710f9e949f7dadfb16aec4d3510a4618521470d7d5db6a3057a0f6a8ac
 [Windows CI](https://github.com/treezysosa/DS-Boy/actions/runs/51209254825) passed both CTest suites and verified the installed paths on Windows Server 2022. See [the progress log](DEVELOPMENT_PROGRESS.md) for the test matrix and limits. The ZIP includes the documentation snapshot at build time. For current commands use the repository README.
 
 ZIP SHA-256 is `38615089623794b9684dc4490602d2393d291c67a7bc12821bb7a95593166983`.
+
+## Phase 2 build d34280a
+
+[Windows CI](https://github.com/treezysosa/DS-Boy/actions/runs/51212155508) passed the instrument and VST3 factory suites, installer execution and installed path checks. Interface tests rendered at 150% for logical sizes 1080 × 720, 1260 × 850, 1680 × 1050 and 2120 × 1400. The compact and large screenshots use actual MIDI events with synthetic pulses. The control bounds check covers visible direct editor children excluding the resize handle. Live host and monitor transitions remain untested.
+
+ZIP SHA-256 is `3adf011027b03e9c3cd2f6cfe220bc97766d8845fbccaf5f90eed5b86534d31f`.

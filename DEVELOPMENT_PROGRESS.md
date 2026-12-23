@@ -13,7 +13,7 @@ Baseline 13883d9 already contains a playable preview. Its last Windows package c
 
 ### Status
 
-Phase 1 foundation verified at [7016a33](https://github.com/treezysosa/DS-Boy/commit/7016a33). Phase 2 is next. The instrument remains a preview. Later features present in the baseline have not passed full acceptance.
+Phase 1 foundation verified at [7016a33](https://github.com/treezysosa/DS-Boy/commit/7016a33). Phase 2 results follow below. The instrument remains a preview. Later features present in the baseline have not passed full acceptance.
 
 ### Build and test results
 
@@ -25,7 +25,7 @@ Phase 1 foundation verified at [7016a33](https://github.com/treezysosa/DS-Boy/co
 
 ### Remaining work and limitations
 
-* Phase 2 should audit the current layout at multiple sizes and DPI settings, fix crowded octave labels and check control feedback. No reference artwork was supplied. Keep one layout for all skins.
+* Phase 2 scope was to audit the current layout at multiple sizes and DPI settings, fix crowded octave labels and check control feedback. No reference artwork was supplied. Keep one layout for all skins.
 * Phases 3–5 need large-file and cancellation stress tests, broader chop coverage, beat tracking and tempo accuracy evaluation beyond synthetic pulses.
 * Phases 6–9 need listening and automation tests, FIFO overflow handling, improved stretching, full preset management and reliable recall during immediate bounce. The current CLEAN implementation is experimental. Audio is memory-resident and sample recall is asynchronous.
 * Phases 10–12 need host drag tests, export comparisons, broader Note Lab editing and pitch tests, monitor placement and secondary-window lifetime work.
@@ -38,3 +38,12 @@ See [architecture](docs/ARCHITECTURE.md), [dependency review](docs/DEPENDENCIES.
 Baseline 562798b has the functional editor, seven parameter panels and both workspaces. The overview uses 10 ms peaks even when zoomed. The keyboard labels unmapped keys as slices and black keys do not show chromatic activity in FULL. Note Lab overdraws octave labels.
 
 Plan: preserve control order and parameter IDs, refine shared hardware styling, add faders and live status, improve the waveform and keyboard, correct octave labels, then verify layout bounds, automation and rendering in the Windows Release build. No new reference artwork was supplied.
+
+### Phase 2 result
+
+Current phase 2 implemented at d34280a. [Windows Release build](https://github.com/treezysosa/DS-Boy/actions/runs/51212155508) passed both CTest suites and silent installation. ZIP integrity verified. See [interface guide](docs/INTERFACE.md).
+
+* Preserved the seven panels, MIDI mapping and parameter IDs. Added a metallic frame, custom controls, four output faders, segmented meters, selection and zoom feedback, cached waveform detail and active slice, effect and chromatic key indicators. Corrected the Note Lab octave labels.
+* Verified control bounds, 150% snapshot dimensions at four editor sizes, zoom, EDIT state, two-way Volume binding and MIDI feedback. Windows screenshots revealed small stepper symbols being truncated. The compact view now draws them directly.
+* The expanded playback test caught residual audio after All Sound Off in run 51211555883. Explicit sampler panic now clears filter and held samples and invalidates delay history in constant time. Both the original timing assertion and the new silence test passed.
+* Remaining validation includes real FL Studio interaction, physical monitor scaling changes, automation across the full control set and visual review with representative music. Skin selection remains Phase 13. Phase 3 will focus on asynchronous sample loading, replacement, cancellation and large-file behavior.
