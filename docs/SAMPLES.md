@@ -24,7 +24,7 @@ The instrument keeps decoded data in RAM, with a limit of 60,000,000 frames per 
 
 For a managed copy, choose **Settings → Collect sample into Documents**. Keep the source accessible and unchanged until the copy completes. The file is copied under Documents/DS BOY/Samples. Wait for the success message and save the DAW project or preset again. The saved path is absolute. The audio is not embedded.
 
-If a project opens with a missing file, press **LOCATE** and select the original file. The saved grid, valid frame boundaries and notes are reapplied. DS BOY does not search for substitutes. Verify the source yourself, since matching a different file by name does not prove it has the same audio. Use **CLEAR** before importing an unrelated file.
+If a project opens with a missing file, press **LOCATE** and select the original file. The saved grid, valid frame boundaries and notes are reapplied. DS BOY does not search for substitutes. New saves check decoded audio before restoring edits. Verify the source manually for older projects. See the [project guide](PROJECTS.md). Use **CLEAR** before importing an unrelated file.
 
 ## Troubleshooting
 

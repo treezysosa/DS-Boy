@@ -83,3 +83,11 @@ These checks do not measure perceptual quality, CPU load, audible clicks under h
 tests/Playback.h checks 18 combinations of MIDI 48, 60 and 72 at 75 and 140 BPM against a 100 BPM source at 44.1, 48 and 96 kHz output. All measured frequencies were within 1 Hz of target and durations within five frames. Opposite-polarity channels remained aligned. Additional checks covered trimmed loops, one-shot auditions with LOOP enabled, all 12 variation selections, regeneration, editor reopening, restore and keep. tests/Checks.h reopened a 1.5× CLEAN render and verified 128000 output frames from 192000 input frames.
 
 Synthetic pitch and duration checks do not cover perceived quality on music, host transport behavior in FL Studio or worst-case real-time CPU load.
+
+## Phase 9 build 57ec5df
+
+[Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51347449999) passed 2/2 CTest targets and verified installation of the VST3 and standalone application. Checked [archive](https://github.com/treezysosa/DS-Boy/actions/runs/51347449999/artifacts/17669646052) integrity and SHA-256 `f8686558464a849bbb2cb959496758caf66c66b49e77b4bda9c752ad7e01c748`.
+
+tests/Projects.h learns CC74 at sample offset 128, saves before the UI timer runs and opens the preset in a second processor. It checks independent assignments, legacy CC migration, library discovery, rename collision handling, malformed input, host state replay, audio mismatch rejection and relinking. Restored values include DSP parameters, working and detected tempo, grid offset, meter, cuts, edited MIDI and Note Lab settings.
+
+The suite injects MIDI through JUCE. It does not operate physical devices, the Windows Recycle Bin, native file dialogs or FL Studio. See [manual checks](docs/PROJECTS.md).

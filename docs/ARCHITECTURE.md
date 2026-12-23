@@ -38,3 +38,9 @@ The release preset builds the instrument smoke harness and FactoryCheck. The lat
 The original fixed two-head blend could cancel mismatched phases. A Fourier phase vocoder would need per-voice spectra and frame buffering. For random-access PCM the implementation instead uses bounded time-domain matching in Stretch.h. Each active stretched voice stores two cursors and a hop counter. The search uses fixed-size local arrays, 16 comparison points and at most 82 candidate offsets per hop. No sample copies, new libraries, FFT plans or worker waits are introduced. Host latency compensation is unnecessary for this resident-source path. Synchronized voice starts can concentrate the search work in one callback. Profile that case before release.
 
 Variations.h lives on the message thread inside the processor. Presets.h updates six existing APVTS parameters and queues an audition with source 17, separate from the mouse and MIDI channels. The audition ignores looping and roll retriggers. Processor and editor share a single bank.
+
+## Phase 9 state and MIDI
+
+Controllers.h keeps independent atomic bindings and pending values per processor. Message-thread learning arms a single target. Each matching CC updates the current block at the event offset. The processor timer publishes coalesced updates through existing APVTS IDs. State capture overlays pending controller values on a copy so it can save a movement before the next timer tick.
+
+Schema 2 stores mappings by parameter ID in a Controllers child and retains the legacy cutoff assignment. Restoring older state migrates the single CC field and supplies the historical balance for patches predating Delay Mix. PresetFiles.h handles library files on the UI thread. The host and preset paths queue the same validated parameter tree. Source decoding, content tagging and analysis use the sample worker. Matching is required before editing data is applied to a tagged source.

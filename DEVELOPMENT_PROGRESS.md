@@ -132,3 +132,9 @@ Commit 87563fd implements stereo waveform-matched CLEAN, corrected gate phase fo
 Baseline abbb546 includes timestamped note events, APVTS and a single cutoff mapping, three factory patches, file dialogs and asynchronous project restore. Preset management relies on Explorer. Restores trust filenames, and an immediate save can miss a just-learned controller.
 
 Plan to extend controller learning across the sound panels without changing automation IDs, add preset library operations and validation, version project snapshots, verify decoded audio before attaching edits and exercise round trips and failure cases on Windows.
+
+### Phase 9 result
+
+Commit 57ec5df adds per-instance MIDI Learn for 34 dials and faders, coalesced parameter notifications, user preset browsing, renaming and recycling, schema 2 session snapshots and decoded audio checks. Existing parameter IDs remain unchanged. The [project guide](docs/PROJECTS.md) explains collecting, relinking and migrating older saves.
+
+[Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51347449999) passed 2/2 CTest targets, VST3 module loading and the installer check. Verified the ZIP and checksum. FL Studio automation recording, physical controllers and Recycle Bin behavior still need manual validation. Older saves cannot verify source identity. Skin preferences and independent monitor placement await phases 12 and 13. Next is Phase 10 WAV export and FL Studio workflow.
