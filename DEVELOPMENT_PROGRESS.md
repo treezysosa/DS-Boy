@@ -62,3 +62,9 @@ Current phase 3 implemented at 8d4a67b. [Windows Release run](https://github.com
 * Verified all five fixture formats through the editor import handler, mono and stereo, right-only pitch analysis, cancellation after decoding, superseded jobs, failed replacement, preview start and stop, byte-identical collection, relinking with cuts and notes, and clearing during loading.
 * Remaining limits include memory-resident audio, unverified near-limit memory pressure, and no live FL Studio or Windows Explorer session. The preferred analysis channel is a heuristic. See VALIDATION.md for test scope.
 * Next is Phase 4. Audit all eight chopping modes, spacing and snap rules, beat placement, manual edits, history and banking against synthetic rhythms.
+
+## Phase 4 / Automatic chopping and manual slicing
+
+Baseline 8391dd5 offered eight menu entries but Beat followed a rigid grid, Custom duplicated Equal, and Smart could pull distant markers onto unrelated attacks. Maximum-length splits could leave short tails. Manual snap ignored division, and history lost the selected slice and bank.
+
+Plan: refine transient frames in background analysis, distinguish each mode, expose duration, timing and snap choices, enforce valid spacing without modifying audio, restore marker history and banks together, test synthetic signals and MIDI mapping, then verify the Windows package.

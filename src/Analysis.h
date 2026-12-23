@@ -11,7 +11,7 @@ struct Sample {
     AudioBuffer<float> data;
     double rate = 44100, bpm = 0, confidence = 0;
     std::vector<float> peaks, flux;
-    std::vector<int> hits;
+    std::vector<int> hits, transitions;
     std::vector<Note> notes;
     Image spectrum;
     int size() const { return data.getNumSamples(); }
@@ -102,9 +102,34 @@ struct Sample {
         }
         notes.erase(std::remove_if(notes.begin(), notes.end(), [](auto n) { return n.length < .07; }),
                     notes.end());
-        for (int i = 1; i + 1 < frames; i++)
-            if (flux[i] > .025f && flux[i] > flux[i - 1] && flux[i] >= flux[i + 1])
-                hits.push_back(i * hop);
+        // Local flux peaks supply attacks. Move the boundary to the rising edge
+        // within the analysis frame, including stereo attacks on either channel.
+        int quiet = 0;
+        for (int i = 0; i < frames; i++) {
+            if (job->shouldExit() || (generation && generation->load() != token))
+                return false;
+            bool onset = i > 0 && peaks[i] > .001f && flux[i] > .025f && flux[i] > flux[i - 1] &&
+                         (i + 1 == frames || flux[i] >= flux[i + 1]);
+            bool phrase = quiet >= 8 && peaks[i] > .025f;
+            quiet = peaks[i] < .015f ? quiet + 1 : 0;
+            bool change = i >= 12 && i + 4 < frames && peaks[i] > .04f && peaks[i - 1] < peaks[i] * .65f &&
+                          *std::min_element(peaks.begin() + i, peaks.begin() + i + 4) >
+                              1.6f * *std::max_element(peaks.begin() + i - 12, peaks.begin() + i);
+            if (!onset && !phrase && !change)
+                continue;
+            int start = i * hop;
+            float gate = peaks[i] * .12f;
+            for (int k = start; k < jmin(start + hop, size()); k++) {
+                if (jmax(std::abs(at(0, k)), std::abs(at(1, k))) >= gate) {
+                    start = k;
+                    break;
+                }
+            }
+            if (onset)
+                hits.push_back(start);
+            if (phrase || change)
+                transitions.push_back(start);
+        }
         progress = 99;
         const auto tempo = estimateTempo(flux, hits, rate, hop, begin, end, generation, token);
         bpm = tempo.bpm;

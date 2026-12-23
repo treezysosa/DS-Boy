@@ -9,6 +9,7 @@
 #include "Foundation.h"
 #include "Interface.h"
 #include "Samples.h"
+#include "Chopping.h"
 int testInstrument() {
     ScopedJuceInitialiser_GUI runtime;
     AudioFormatManager fm;
@@ -16,6 +17,7 @@ int testInstrument() {
     auto directory = File::getCurrentWorkingDirectory().getChildFile("tests");
     VERIFY(testFoundation(directory) == 0);
     VERIFY(checkSamples(directory) == 0);
+    VERIFY(checkChopping() == 0);
     for (String ext : {"wav", "aiff", "flac", "ogg", "mp3"}) {
         std::unique_ptr<AudioFormatReader> r(fm.createReaderFor(directory.getChildFile("tone." + ext)));
         VERIFY(r && r->lengthInSamples >= 8192);
@@ -43,7 +45,10 @@ int testInstrument() {
     VERIFY(std::abs(s->bpm - 120) < 1);
     VERIFY(!s->notes.empty() && s->notes.front().key == 69);
     project.notes = s->notes;
-    project.chop(5, 8, 1, .01, 0, 0, 1);
+    ChopOptions equal;
+    equal.bars = 2;
+    equal.minimum = .01;
+    VERIFY(project.chop(equal));
     VERIFY(project.cuts.size() == 9 && project.cuts[1] == 24000);
     proc.publish();
     auto capture = [](Component &c, String name) {

@@ -212,7 +212,9 @@ struct Processor : AudioProcessor, private Timer {
                          } else {
                              if (sample->confidence > .55 && sample->bpm > 0)
                                  model.tempo = sample->bpm;
-                             model.chop(5, 16, 1, .01, 0, 0, 1);
+                             ChopOptions initial;
+                             initial.minimum = .01;
+                             model.chop(initial);
                          }
                          missing = {};
                          publish();

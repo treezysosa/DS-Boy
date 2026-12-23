@@ -1,6 +1,116 @@
 struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Timer {
     Skin skin;
     int version = -1;
+    TextButton chopSetup{"CHOP SETUP"};
+    Slider milliseconds;
+    bool useDuration = false;
+    int quantize = 0;
+    ChopOptions options() const {
+        ChopOptions o;
+        o.method = ChopMode(mode.getSelectedId());
+        o.bars = int(bars.getValue());
+        o.perBar = int(slices.getValue());
+        o.minimum = minimum;
+        o.maximum = maximum;
+        o.threshold = threshold;
+        o.snap = wave.snap;
+        o.zero = wave.zero;
+        o.quantize = quantize * .01;
+        o.duration = useDuration ? milliseconds.getValue() * .001 : 0;
+        o.meter = beats;
+        o.division = division.getSelectedId();
+        o.triplet = p.raw[36]->load() > .5f;
+        return o;
+    }
+    void showDuration() {
+        bool duration = mode.getSelectedId() == 7 && useDuration;
+        milliseconds.setVisible(duration);
+        slices.setVisible(!duration);
+        repaint();
+    }
+    void chopMenu() {
+        PopupMenu menu, timing, custom, snapMenu, sensitivity, spacing, limit;
+        for (int amount : {0, 25, 50, 75, 100})
+            timing.addItem(100 + amount,
+                           amount == 0 ? String("Preserve original timing")
+                                       : String(amount) + "% toward division",
+                           true, wave.snap == 1 && amount == quantize);
+        custom.addItem(201, "Number of slices", true, !useDuration);
+        custom.addItem(202, "Duration in milliseconds", true, useDuration);
+        snapMenu.addItem(1, "Free", true, wave.snap == 1);
+        snapMenu.addItem(2, "Musical division", true, wave.snap == 2);
+        snapMenu.addItem(3, "Nearest transient", true, wave.snap == 3);
+        snapMenu.addSeparator();
+        snapMenu.addItem(4, "Finish at zero crossing", true, wave.zero);
+        for (int level : {25, 80, 220})
+            sensitivity.addItem(300 + level,
+                                level == 25   ? "High"
+                                : level == 80 ? "Medium"
+                                              : "Low",
+                                true, int(std::round(threshold * 1000)) == level);
+        for (int ms : {1, 10, 20, 40, 60, 100, 150, 200})
+            spacing.addItem(600 + ms, String(ms) + " ms", true, int(std::round(minimum * 1000)) == ms);
+        for (int ms : {0, 500, 1000, 2000, 4000, 8000})
+            limit.addItem(1000 + ms, ms ? String(ms) + " ms" : String("Unlimited"), true,
+                          int(std::round(maximum * 1000)) == ms);
+        menu.addSubMenu("Custom chop", custom);
+        menu.addSubMenu("Quantization", timing);
+        menu.addSubMenu("Snap", snapMenu);
+        menu.addSubMenu("Transient sensitivity", sensitivity);
+        menu.addSubMenu("Minimum length", spacing);
+        menu.addSubMenu("Maximum length", limit);
+        menu.addSeparator();
+        menu.addItem(5, "Reset chops", p.model.sample != nullptr);
+        menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&chopSetup),
+                           [safe = Component::SafePointer<Editor>(this)](int id) {
+                               if (safe && id)
+                                   safe->applyChopSetting(id);
+                           });
+    }
+    void applyChopSetting(int id) {
+        if (id <= 3) {
+            wave.snap = id;
+            quantize = 0;
+        } else if (id == 4)
+            wave.zero = !wave.zero;
+        else if (id == 5)
+            resetCuts();
+        else if (id <= 200) {
+            quantize = id - 100;
+            wave.snap = 1;
+        } else if (id <= 202) {
+            useDuration = id == 202;
+            mode.setSelectedId(7, dontSendNotification);
+        } else if (id < 600)
+            threshold = (id - 300) * .001f;
+        else if (id < 1000)
+            minimum = (id - 600) * .001;
+        else
+            maximum = (id - 1000) * .001;
+        showDuration();
+        storeUI();
+    }
+    void resetCuts() {
+        if (!p.model.sample)
+            return;
+        wave.remember();
+        p.model.cuts = {0, p.model.sample->size()};
+        p.model.bank = wave.selected = 0;
+        p.publish();
+    }
+    void autoChop() {
+        if (!p.model.sample)
+            return;
+        auto before = wave.snapshot();
+        if (!p.model.chop(options())) {
+            p.status = "Check slice lengths or reduce count (8192 max)";
+            return;
+        }
+        wave.remember(std::move(before));
+        wave.selected = 0;
+        p.publish();
+        p.status = mode.getText() + "  /  " + String(int(p.model.cuts.size()) - 1) + " slices";
+    }
     void storeUI() {
         auto tree = p.params.state;
         tree.setProperty("mode", mode.getSelectedId(), nullptr);
@@ -8,6 +118,10 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         tree.setProperty("bars", bars.getValue(), nullptr);
         tree.setProperty("slices", slices.getValue(), nullptr);
         tree.setProperty("snap", wave.snap, nullptr);
+        tree.setProperty("zero", wave.zero, nullptr);
+        tree.setProperty("quantize", quantize, nullptr);
+        tree.setProperty("useDuration", useDuration, nullptr);
+        tree.setProperty("ms", milliseconds.getValue(), nullptr);
         tree.setProperty("meter", beats, nullptr);
         tree.setProperty("threshold", threshold, nullptr);
         tree.setProperty("min", minimum, nullptr);
@@ -22,10 +136,17 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         division.setSelectedId(tree.getProperty("division", 2), dontSendNotification);
         bars.setValue(tree.getProperty("bars", 4), dontSendNotification);
         slices.setValue(tree.getProperty("slices", 4), dontSendNotification);
-        wave.snap = int(tree.getProperty("snap", 1));
+        wave.snap = jlimit(1, 4, int(tree.getProperty("snap", 1)));
+        wave.zero = wave.snap == 4 || bool(tree.getProperty("zero", false));
+        if (wave.snap == 4)
+            wave.snap = 1;
+        quantize = jlimit(0, 100, int(tree.getProperty("quantize", 0)));
+        useDuration = bool(tree.getProperty("useDuration", false));
+        milliseconds.setValue(tree.getProperty("ms", 250), dontSendNotification);
+        showDuration();
         beats = jlimit(3, 4, int(tree.getProperty("meter", 4)));
         minimum = jlimit(.001, 1., double(tree.getProperty("min", .04)));
-        maximum = double(tree.getProperty("max", 0)) >= 1 ? 1 : 0;
+        maximum = jlimit(0., 8., double(tree.getProperty("max", 0)));
         threshold = float(tree.getProperty("threshold", .08));
         setSize(jlimit(1080, 2120, int(tree.getProperty("width", 1260))),
                 jlimit(720, 1400, int(tree.getProperty("height", 850))));
@@ -50,6 +171,13 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
     Editor(Processor &proc) : AudioProcessorEditor(proc), Surface(proc), wave(proc) {
         setLookAndFeel(&skin);
         addAndMakeVisible(wave);
+        wave.gridBeats = [this] { return options().divisionBeats(); };
+        addAndMakeVisible(chopSetup);
+        chopSetup.onClick = [this] { chopMenu(); };
+        addAndMakeVisible(milliseconds);
+        milliseconds.setSliderStyle(Slider::IncDecButtons);
+        milliseconds.setTextBoxStyle(Slider::TextBoxLeft, false, 57, 24);
+        milliseconds.setRange(1, 60000, 1);
         addAndMakeVisible(listen);
         listen.onClick = [this] {
             if (p.model.sample)
@@ -133,8 +261,11 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         setResizable(true, true);
         setResizeLimits(1080, 720, 2120, 1400);
         recall();
-        mode.onChange = division.onChange = bars.onValueChange =
-            slices.onValueChange = [this] { storeUI(); };
+        mode.onChange = division.onChange = bars.onValueChange = slices.onValueChange =
+            milliseconds.onValueChange = [this] {
+                showDuration();
+                storeUI();
+            };
         buttons[11]->addMouseListener(this, false);
         startTimerHz(25);
     }
@@ -170,6 +301,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         listen.setEnabled(s != nullptr);
         listen.setToggleState(p.previewing, dontSendNotification);
         cancelExport.setVisible(p.render >= 0);
+        chopSetup.setVisible(p.render < 0);
         repaint();
     }
     bool isInterestedInFileDrag(const StringArray &files) override {
@@ -214,9 +346,11 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                              "Collect sample into Documents",
                              "MIDI learn cutoff (CC " + String(p.learned.load()) + ")"};
         menu(this, items, [this](int n) {
-            if (n <= 4)
-                wave.snap = n;
-            else if (n <= 7)
+            if (n <= 4) {
+                wave.snap = n == 4 ? 1 : n;
+                wave.zero = n == 4;
+                quantize = 0;
+            } else if (n <= 7)
                 threshold = n == 5 ? .025f : n == 6 ? .08f : .22f;
             else if (n <= 9)
                 minimum = n == 8 ? .02 : .1;
@@ -228,13 +362,9 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                 p.set(42, float(p.model.tempo));
             else if (n <= 18)
                 beats = n == 17 ? 3 : 4;
-            else if (n == 19 && p.model.sample) {
-                wave.remember();
-                p.model.cuts = {0, p.model.sample->size()};
-                p.model.bank = 0;
-                wave.selected = 0;
-                p.publish();
-            } else if (n >= 20 && n <= 22)
+            else if (n == 19)
+                resetCuts();
+            else if (n >= 20 && n <= 22)
                 rate = n == 20 ? 44100 : n == 21 ? 48000 : 96000;
             else if (n >= 23 && n <= 25)
                 bits = 16 + 8 * (n - 23);
@@ -336,18 +466,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         if (!s)
             return;
         wave.selected = jlimit(0, int(m.cuts.size()) - 2, wave.selected);
-        if (i == 1) {
-            wave.remember();
-            int method = mode.getSelectedId();
-            double step = method == 3   ? beats
-                          : method == 4 ? beats / slices.getValue()
-                          : method == 2 ? 1
-                                        : pow(2., 2 - division.getSelectedId());
-            m.chop(method, int((method == 7 ? 1 : bars.getValue()) * slices.getValue()),
-                   step * (p.values()[36] ? 2. / 3 : 1), minimum, maximum, threshold, wave.snap);
-            wave.selected = 0;
-            p.publish();
-        }
+        if (i == 1)
+            autoChop();
         if (i == 2)
             p.findTempo();
         if (i == 9)
@@ -356,6 +476,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             wave.history(i == 14);
         if (i == 16 || i == 17) {
             m.bank = jlimit(0, (int(m.cuts.size()) - 2) / 21, m.bank + (i == 16 ? -1 : 1));
+            wave.selected = m.bank * 21;
             p.publish();
         }
         if (i == 23)
@@ -401,11 +522,13 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         auto info = r.removeFromTop(31);
         listen.setBounds(info.removeFromLeft(104).reduced(2));
         cancelExport.setBounds(info.removeFromRight(112).reduced(2));
+        chopSetup.setBounds(cancelExport.getBounds());
         wave.setBounds(r.removeFromTop(getHeight() / 4));
         row = r.removeFromTop(36);
         w = row.getWidth() / 11;
         for (auto *s : {&sampleTempo, &bars, &slices})
             s->setBounds(row.removeFromLeft(jmax(105, w + 4)).reduced(2));
+        milliseconds.setBounds(slices.getBounds());
         mode.setBounds(row.removeFromLeft(w).reduced(2));
         division.setBounds(row.removeFromLeft(70).reduced(2));
         for (int i : {14, 15, 16, 17, 23, 24})
@@ -507,9 +630,10 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         int j = 0;
         for (auto *d : {&sampleTempo, &bars, &slices})
             label(g, d->getBounds().translated(0, 25).withHeight(20),
-                  j++ == 0     ? "SAMPLE BPM"
-                  : d == &bars ? "BARS"
-                               : "SLICES/BAR",
+                  j++ == 0                    ? "SAMPLE BPM"
+                  : d == &bars                ? "BARS"
+                  : mode.getSelectedId() == 7 ? (useDuration ? "SLICE MS" : "SLICES")
+                                              : "SLICES/BAR",
                   muted, 11);
         label(g, {mode.getX(), mode.getBottom(), getWidth() - mode.getX() - 24, 18},
               wave.edit ? "SHIFT + CLICK  add    /    DRAG  move    /    RIGHT CLICK  remove    /    WHEEL "

@@ -4,22 +4,98 @@ struct Wave : Component {
     int selected = 0, moving = -1, snap = 1;
     int previewKey = -1;
     bool edit = false;
-    std::vector<std::vector<int>> undo, redo;
+    struct Arrangement {
+        std::vector<int> cuts;
+        int selected, bank;
+        std::weak_ptr<Sample> source;
+    };
+    std::vector<Arrangement> undo, redo;
+    bool zero = false;
+    std::function<double()> gridBeats = [] { return 1.; };
     explicit Wave(Processor &proc) : p(proc) {}
-    void remember() {
-        undo.push_back(p.model.cuts);
+    Arrangement snapshot() const { return {p.model.cuts, selected, p.model.bank, p.model.sample}; }
+    void remember(Arrangement state) {
+        if (undo.size() >= 64)
+            undo.erase(undo.begin());
+        undo.push_back(std::move(state));
         redo.clear();
     }
+    void remember() { remember(snapshot()); }
     void history(bool back) {
         auto &a = back ? undo : redo;
         auto &b = back ? redo : undo;
-        if (a.empty())
+        if (a.empty() || !p.model.sample || a.back().source.lock() != p.model.sample)
             return;
-        b.push_back(p.model.cuts);
-        p.model.cuts = a.back();
+        b.push_back(snapshot());
+        auto state = std::move(a.back());
         a.pop_back();
-        selected = 0;
+        p.model.cuts = std::move(state.cuts);
+        selected = state.selected;
+        p.model.bank = state.bank;
+        moving = -1;
         p.publish();
+    }
+    int snapped(int pos) const {
+        auto &m = p.model;
+        double step = m.beatFrames() * gridBeats();
+        pos = m.snap(pos, snap, step);
+        return zero && snap != 4 ? m.snap(pos, 4, step) : pos;
+    }
+    bool insertAt(int pos) {
+        auto &c = p.model.cuts;
+        if (!p.model.sample || c.size() > sliceLimit)
+            return false;
+        pos = snapped(pos);
+        auto it = std::lower_bound(c.begin(), c.end(), pos);
+        if (it == c.begin() || it == c.end() || *it == pos)
+            return false;
+        remember();
+        selected = int(it - c.begin());
+        c.insert(it, pos);
+        p.model.bank = selected / 21;
+        p.publish();
+        return true;
+    }
+    bool eraseAt(int i) {
+        auto &c = p.model.cuts;
+        if (i < 1 || i >= int(c.size()) - 1)
+            return false;
+        remember();
+        c.erase(c.begin() + i);
+        selected = i - 1;
+        p.model.bank = selected / 21;
+        p.publish();
+        return true;
+    }
+    std::weak_ptr<Sample> dragSource;
+    int original = 0;
+    void beginMove(int i) {
+        if (i < 1 || i >= int(p.model.cuts.size()) - 1)
+            return;
+        dragSource = p.model.sample;
+        moving = i;
+        original = p.model.cuts[i];
+    }
+    void dragTo(int pos) {
+        auto &c = p.model.cuts;
+        if (dragSource.lock() != p.model.sample || moving < 1 || moving >= int(c.size()) - 1)
+            return;
+        int target = snapped(pos);
+        if (target > c[moving - 1] && target < c[moving + 1])
+            c[moving] = target;
+    }
+    void finishMove() {
+        auto &c = p.model.cuts;
+        if (dragSource.lock() == p.model.sample && moving > 0 && moving < int(c.size()) - 1 &&
+            original != c[moving]) {
+            auto before = snapshot();
+            before.cuts[moving] = original;
+            remember(std::move(before));
+            selected = moving;
+            p.model.bank = selected / 21;
+            p.publish();
+        }
+        moving = -1;
     }
     int x(double f) const { return int((f / p.model.sample->size() - scroll) * zoom * getWidth()); }
     int frame(int pixel) const {
@@ -137,28 +213,31 @@ struct Wave : Component {
             return;
         auto &c = m.cuts;
         int f = frame(e.x);
-        selected = int(std::upper_bound(c.begin(), c.end(), f) - c.begin()) - 1;
         if (edit) {
-            for (int i = 1; i < int(c.size()) - 1; i++)
-                if (abs(x(c[i]) - e.x) < 6) {
-                    remember();
-                    if (e.mods.isRightButtonDown()) {
-                        c.erase(c.begin() + i);
-                        selected = i - 1;
-                        p.publish();
-                    } else
-                        moving = i;
-                    return;
-                }
             if (e.mods.isShiftDown()) {
-                f = m.snap(f, snap, m.sample->rate * 60 / m.tempo);
-                if (f > c[selected] && f < c[selected + 1]) {
-                    remember();
-                    c.insert(c.begin() + selected + 1, f);
-                    p.publish();
-                }
+                insertAt(f);
                 return;
             }
+            int nearest = 0, delta = 6;
+            for (int i = 1; i < int(c.size()) - 1; i++) {
+                int distance = std::abs(x(c[i]) - e.x);
+                if (distance < delta) {
+                    nearest = i;
+                    delta = distance;
+                }
+            }
+            if (nearest) {
+                if (e.mods.isRightButtonDown())
+                    eraseAt(nearest);
+                else
+                    beginMove(nearest);
+                return;
+            }
+        }
+        selected = int(std::upper_bound(c.begin(), c.end(), f) - c.begin()) - 1;
+        if (m.bank != selected / 21) {
+            m.bank = selected / 21;
+            p.publish();
         }
         previewKey = 128;
         for (int k = 60; k < 96; k++)
@@ -167,18 +246,11 @@ struct Wave : Component {
         p.send({previewKey, 1, selected});
     }
     void mouseDrag(const MouseEvent &e) override {
-        if (moving < 1)
-            return;
-        auto &m = p.model;
-        auto &c = m.cuts;
-        if (moving + 1 < int(c.size()))
-            c[moving] = jlimit(c[moving - 1] + 1, c[moving + 1] - 1,
-                               m.snap(frame(e.x), snap, m.sample->rate * 60 / m.tempo));
+        if (moving > 0 && p.model.sample)
+            dragTo(frame(e.x));
     }
     void mouseUp(const MouseEvent &) override {
-        if (moving > 0)
-            p.publish();
-        moving = -1;
+        finishMove();
         if (previewKey >= 0)
             p.send({previewKey, 0});
         previewKey = -1;
