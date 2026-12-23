@@ -4,13 +4,17 @@ struct Project {
     std::vector<Note> notes;
     double tempo = 120, offset = 0;
     int bank = 0;
+    uint64 revision = 0;
     int snap(int p, int mode, double step) const {
         auto &s = *sample;
         if (mode == 2)
             p = int(offset * s.rate + round((p - offset * s.rate) / step) * step);
-        if (mode == 3 && !s.hits.empty())
-            p = *std::min_element(s.hits.begin(), s.hits.end(),
-                                  [p](int a, int b) { return abs(a - p) < abs(b - p); });
+        if (mode == 3 && !s.hits.empty()) {
+            auto it = std::lower_bound(s.hits.begin(), s.hits.end(), p);
+            if (it == s.hits.end())
+                return s.hits.back();
+            return it == s.hits.begin() || *it - p < p - it[-1] ? *it : it[-1];
+        }
         if (mode == 4)
             for (int d = 0; d < 512; d++)
                 for (int x : {p + d, p - d})

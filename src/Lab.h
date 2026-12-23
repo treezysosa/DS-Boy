@@ -6,6 +6,29 @@ struct Lab : Component, Surface, private Timer {
     int base = 36, rows = 48, drag = -1;
     bool resize = false;
     Sample *last = nullptr;
+    int version = -1;
+    void recall() {
+        version = p.restoredVersion;
+        auto t = p.params.state;
+        gain = jlimit(.25, 4., double(t.getProperty("labGain", 1)));
+        zoom = jlimit(1., 128., double(t.getProperty("labZoom", 1)));
+        rows = jlimit(24, 96, int(t.getProperty("labRows", 48)));
+        base = jlimit(24, 120 - rows, int(t.getProperty("labBase", 36)));
+        left = jlimit(0., 1 - 1 / zoom, double(t.getProperty("labLeft", 0)));
+        p.sound = int(t.getProperty("labSound", 1));
+        p.labLoop = bool(t.getProperty("labLoop", false));
+        buttons[2]->setToggleState(p.labLoop, dontSendNotification);
+    }
+    void save() {
+        auto t = p.params.state;
+        t.setProperty("labGain", gain, nullptr);
+        t.setProperty("labZoom", zoom, nullptr);
+        t.setProperty("labRows", rows, nullptr);
+        t.setProperty("labBase", base, nullptr);
+        t.setProperty("labLeft", left, nullptr);
+        t.setProperty("labSound", p.sound.load(), nullptr);
+        t.setProperty("labLoop", p.labLoop.load(), nullptr);
+    }
     OwnedArray<TextButton> buttons;
     Lab(Processor &proc) : Surface(proc) {
         StringArray names = {"PLAY",   "STOP",     "LOOP",   "QUICK GRAB", "PIANO",  "SYNTH",
@@ -16,12 +39,20 @@ struct Lab : Component, Surface, private Timer {
             int i = buttons.size();
             auto *b = buttons.add(new TextButton(name));
             addAndMakeVisible(b);
-            b->onClick = [this, i] { action(i); };
+            b->onClick = [this, i] {
+                timerCallback();
+                action(i);
+                save();
+            };
         }
+        buttons[11]->addMouseListener(this, false);
+        recall();
         startTimerHz(24);
         setSize(1050, 660);
     }
     void timerCallback() override {
+        if (version != p.restoredVersion)
+            recall();
         if (last != p.model.sample.get()) {
             last = p.model.sample.get();
             undo.clear();
@@ -104,8 +135,8 @@ struct Lab : Component, Surface, private Timer {
         }
         case 11:
             choose(this, "Export MIDI", "*.mid", true, [this](File f) {
-                buttons[11]->setButtonText(writeMidi(p.model, f.withFileExtension("mid")) ? "SAVED"
-                                                                                          : "FAILED");
+                p.lastMidi = f.withFileExtension("mid");
+                buttons[11]->setButtonText(writeMidi(p.model, p.lastMidi) ? "SAVED" : "FAILED");
             });
             return;
         case 12:
@@ -222,6 +253,7 @@ struct Lab : Component, Surface, private Timer {
               muted, 12);
     }
     void mouseWheelMove(const MouseEvent &e, const MouseWheelDetails &d) override {
+        timerCallback();
         if (e.mods.isShiftDown()) {
             remember();
             for (int i : selected) {
@@ -231,8 +263,12 @@ struct Lab : Component, Surface, private Timer {
             p.publish();
         } else
             left = jlimit(0., 1 - 1 / zoom, left - d.deltaY * .3 / zoom);
+        save();
     }
     void mouseDown(const MouseEvent &e) override {
+        timerCallback();
+        if (e.eventComponent != this)
+            return;
         if (!p.model.sample || e.y < top() || e.y >= top() + 2 * h())
             return;
         int k = pitch(e.y);
@@ -263,6 +299,12 @@ struct Lab : Component, Surface, private Timer {
         p.publish();
     }
     void mouseDrag(const MouseEvent &e) override {
+        if (e.eventComponent == buttons[11] && e.getDistanceFromDragStart() > 6 &&
+            p.lastMidi.existsAsFile()) {
+            DragAndDropContainer::performExternalDragDropOfFiles({p.lastMidi.getFullPathName()}, false,
+                                                                 this);
+            return;
+        }
         if (drag < 0 || drag >= int(p.model.notes.size()))
             return;
         auto &n = p.model.notes[drag];

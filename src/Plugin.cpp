@@ -23,6 +23,10 @@ struct Processor : AudioProcessor, private Timer {
     std::atomic<int> sound{1}, audition{-1};
     std::atomic<bool> labLoop{};
     std::atomic<int> generation{};
+    int restoredVersion = 0;
+    std::atomic<int> learned{1};
+    std::atomic<bool> learn{};
+    File lastWave, lastMidi;
     String status = "Drop audio here", missing;
     ThreadPool pool{2};
     struct Job : ThreadPoolJob {
@@ -60,7 +64,9 @@ struct Processor : AudioProcessor, private Timer {
         a->endChangeGesture();
     }
     void publish() {
+        model.bank = jlimit(0, jmax(0, (int(model.cuts.size()) - 2) / 21), model.bank);
         auto sorted = model;
+        sorted.revision = ++serial;
         std::sort(sorted.notes.begin(), sorted.notes.end(),
                   [](auto a, auto b) { return a.start < b.start; });
         snapshots.push_back(std::make_unique<Project>(std::move(sorted)));
@@ -85,9 +91,13 @@ struct Processor : AudioProcessor, private Timer {
             tree = restored;
             restored = {};
         }
+        if (int(params.state.getProperty("cc", 1)) != learned.load())
+            params.state.setProperty("cc", learned.load(), nullptr);
         if (tree.isValid()) {
             clear();
             params.replaceState(tree);
+            ++restoredVersion;
+            learned = int(tree.getProperty("cc", 1));
             String path = tree["path"].toString();
             if (path.isNotEmpty()) {
                 missing = path;
@@ -168,7 +178,13 @@ struct Processor : AudioProcessor, private Timer {
     }
     void prepareToPlay(double sr, int) override { engine.prepare(sr, values()); }
     void releaseResources() override {}
-    Project *last = nullptr;
+    uint64 last = 0, serial = 0;
+    std::array<const Note *, 32> sounding{};
+    size_t nextNote = 0;
+    double expected = -1;
+    float controller = -1, priorCutoff = -1;
+    std::atomic<double> hostBeat{};
+    std::atomic<int> hostNumerator{4}, hostDenominator{4};
     double pianoAge = 0;
     int piano = -1;
     float synth(int key, double t) {
@@ -192,14 +208,31 @@ struct Processor : AudioProcessor, private Timer {
         if (auto *ph = getPlayHead())
             if (auto pos = ph->getPosition()) {
                 hostPlaying = pos->getIsPlaying();
+                if (auto time = pos->getPpqPosition())
+                    hostBeat = *time;
+                if (auto sig = pos->getTimeSignature()) {
+                    hostNumerator = sig->numerator;
+                    hostDenominator = sig->denominator;
+                }
                 if (auto b = pos->getBpm())
                     bpm = jlimit(15., 600., *b);
             }
         tempo = float(bpm);
-        if (p != last) {
-            engine.reset();
-            last = p;
+        if (settings[10] != priorCutoff) {
+            priorCutoff = settings[10];
+            controller = -1;
         }
+        if (controller >= 0)
+            settings[10] = controller;
+        if (p->revision != last) {
+            expected = -1;
+            engine.reset();
+            last = p->revision;
+        }
+        if (hostPlaying && settings[34] > .5)
+            engine.clock = hostBeat.load() * 60 / bpm;
+        if (settings[33] > .5)
+            engine.fx = 0;
         for (int i = 33; i < N; i++)
             engine.p[i] = settings[i];
         {
@@ -225,8 +258,10 @@ struct Processor : AudioProcessor, private Timer {
                                      {msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.f});
                     if (msg.isAllNotesOff() || msg.isAllSoundOff())
                         engine.reset();
-                    if (msg.isController() && msg.getControllerNumber() == 1)
-                        settings[10] = 30 + 19970 * msg.getControllerValue() / 127.f;
+                    if (msg.isController() && msg.getControllerNumber() < 120 && learn.exchange(false))
+                        learned = msg.getControllerNumber();
+                    if (msg.isController() && msg.getControllerNumber() == learned)
+                        controller = settings[10] = 30 + 19970 * msg.getControllerValue() / 127.f;
                 }
             }
             float x[2]{};
@@ -239,14 +274,33 @@ struct Processor : AudioProcessor, private Timer {
                     piano = -1;
             }
             if (run && p->sample) {
-                for (auto &n : p->notes) {
-                    if (n.start > t)
-                        break;
-                    if (t < n.start + n.length)
-                        y += synth(n.key, t - n.start) * n.velocity / 127.f *
-                             float(jmin(1., (n.start + n.length - t) * 200));
+                if (expected != t) {
+                    sounding.fill(nullptr);
+                    auto first =
+                        std::lower_bound(p->notes.begin(), p->notes.end(), t,
+                                         [](const Note &n, double time) { return n.start < time; });
+                    nextNote = size_t(first - p->notes.begin());
+                    nextNote = nextNote > 32 ? nextNote - 32 : 0;
                 }
+                for (int budget = 64;
+                     budget > 0 && nextNote < p->notes.size() && p->notes[nextNote].start <= t; --budget) {
+                    auto &n = p->notes[nextNote++];
+                    if (n.start + n.length <= t)
+                        continue;
+                    auto it = std::find(sounding.begin(), sounding.end(), nullptr);
+                    if (it != sounding.end())
+                        *it = &n;
+                }
+                for (auto &n : sounding)
+                    if (n) {
+                        if (t >= n->start + n->length)
+                            n = nullptr;
+                        else
+                            y += synth(n->key, t - n->start) * n->velocity / 127.f *
+                                 float(jmin(1., (n->start + n->length - t) * 200));
+                    }
                 t += (settings[34] > .5 ? bpm / p->tempo : 1) / engine.sr;
+                expected = t;
                 if (t >= p->sample->duration()) {
                     t = 0;
                     if (!labLoop) {

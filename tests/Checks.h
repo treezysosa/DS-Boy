@@ -41,6 +41,16 @@ int testInstrument() {
     project.chop(5, 8, 1, .01, 0, 0, 1);
     VERIFY(project.cuts.size() == 9 && project.cuts[1] == 24000);
     proc.publish();
+    auto capture = [](Component &c, String name) {
+        FileOutputStream out(File::getCurrentWorkingDirectory().getChildFile(name + ".png"));
+        return PNGImageFormat().writeImageToStream(c.createComponentSnapshot(c.getLocalBounds()), out);
+    };
+    proc.status = "Estimate 120 BPM";
+    s->file = directory.getChildFile("Pulse.wav");
+    editor->setSize(1260, 850);
+    VERIFY(capture(*editor, "Sampler"));
+    Lab lab(proc);
+    VERIFY(capture(lab, "NoteLab"));
     int white = 0, black = 0;
     for (int k = 60; k < 96; k++) {
         if (mapping(k) > 0) {

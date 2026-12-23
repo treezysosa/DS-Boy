@@ -1,5 +1,5 @@
-bool renderWave(Processor &owner, Project s, Values v, File file, int index, int rate, int bits, bool norm,
-                bool tail, double bpm, int fx) {
+bool renderWave(Processor &owner, const Project &s, Values v, File file, int index, int rate, int bits,
+                bool norm, bool tail, double bpm, int fx, bool dry = false, int channels = 2) {
     TemporaryFile tmp(file);
     Engine e;
     v[35] = v[39] = 0;
@@ -23,7 +23,8 @@ bool renderWave(Processor &owner, Project s, Values v, File file, int index, int
             auto stream = tmp.getFile().createOutputStream();
             if (!stream)
                 return false;
-            writer.reset(WavAudioFormat().createWriterFor(stream.get(), rate, 2, bits, {}, 0));
+            writer.reset(
+                WavAudioFormat().createWriterFor(stream.get(), rate, (unsigned int)channels, bits, {}, 0));
             if (!writer)
                 return false;
             stream.release();
@@ -35,7 +36,17 @@ bool renderWave(Processor &owner, Project s, Values v, File file, int index, int
             int count = int(std::min<int64>(4096, frames - i));
             for (int k = 0; k < count; k++) {
                 float x[2]{};
-                runner.frame(s, v, bpm, x);
+                if (dry) {
+                    double pos = (i + k) * s.sample->rate / rate;
+                    int a = int(pos);
+                    for (int c = 0; c < 2; c++) {
+                        float start = s.sample->at(c, a);
+                        x[c] = start + float(pos - a) * (s.sample->at(c, a + 1) - start);
+                    }
+                } else
+                    runner.frame(s, v, bpm, x);
+                if (channels == 1)
+                    x[0] = x[1] = (x[0] + x[1]) * .5f;
                 for (int c = 0; c < 2; c++) {
                     if (!pass)
                         peak = jmax(peak, std::abs(x[c]));

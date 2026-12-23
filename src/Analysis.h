@@ -114,7 +114,9 @@ struct Sample {
             }
         }
         confidence = maxScore;
-        if (maxScore < .22 || hits.size() < 3)
+        auto count = std::lower_bound(hits.begin(), hits.end(), b * hop) -
+                     std::lower_bound(hits.begin(), hits.end(), a * hop);
+        if (maxScore < .22 || count < 3)
             bpm = 0;
         return true;
     }

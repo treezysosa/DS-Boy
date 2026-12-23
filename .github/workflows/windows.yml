@@ -18,3 +18,5 @@ jobs:
             build/DSBoy_artefacts/Release/VST3
             build/DSBoy_artefacts/Release/Standalone/*.exe
             Output/*.exe
+            Sampler.png
+            NoteLab.png

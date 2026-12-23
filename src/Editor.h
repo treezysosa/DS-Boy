@@ -1,5 +1,35 @@
 struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Timer {
     Skin skin;
+    int version = -1;
+    void storeUI() {
+        auto tree = p.params.state;
+        tree.setProperty("mode", mode.getSelectedId(), nullptr);
+        tree.setProperty("division", division.getSelectedId(), nullptr);
+        tree.setProperty("bars", bars.getValue(), nullptr);
+        tree.setProperty("slices", slices.getValue(), nullptr);
+        tree.setProperty("snap", wave.snap, nullptr);
+        tree.setProperty("meter", beats, nullptr);
+        tree.setProperty("threshold", threshold, nullptr);
+        tree.setProperty("min", minimum, nullptr);
+        tree.setProperty("max", maximum, nullptr);
+        tree.setProperty("width", getWidth(), nullptr);
+        tree.setProperty("height", getHeight(), nullptr);
+    }
+    void recall() {
+        version = p.restoredVersion;
+        auto tree = p.params.state;
+        mode.setSelectedId(tree.getProperty("mode", 8), dontSendNotification);
+        division.setSelectedId(tree.getProperty("division", 2), dontSendNotification);
+        bars.setValue(tree.getProperty("bars", 4), dontSendNotification);
+        slices.setValue(tree.getProperty("slices", 4), dontSendNotification);
+        wave.snap = int(tree.getProperty("snap", 1));
+        beats = jlimit(3, 4, int(tree.getProperty("meter", 4)));
+        minimum = jlimit(.001, 1., double(tree.getProperty("min", .04)));
+        maximum = double(tree.getProperty("max", 0)) >= 1 ? 1 : 0;
+        threshold = float(tree.getProperty("threshold", .08));
+        setSize(jlimit(1080, 2120, int(tree.getProperty("width", 1260))),
+                jlimit(720, 1400, int(tree.getProperty("height", 850))));
+    }
     Wave wave;
     std::unique_ptr<LabWindow> lab;
     OwnedArray<TextButton> buttons;
@@ -10,6 +40,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
     Slider sampleTempo, bars, slices;
     Sample *last = nullptr;
     int key = -1, rate = 48000, bits = 24, beats = 4;
+    int channels = 2;
     bool normalise = false, tail = false;
     double minimum = .04, maximum = 0, previousTap = 0;
     float threshold = .08f;
@@ -65,7 +96,10 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         addAndMakeVisible(division);
         setResizable(true, true);
         setResizeLimits(1080, 720, 2120, 1400);
-        setSize(1260, 850);
+        recall();
+        mode.onChange = division.onChange = bars.onValueChange =
+            slices.onValueChange = [this] { storeUI(); };
+        buttons[11]->addMouseListener(this, false);
         startTimerHz(25);
     }
     ~Editor() override {
@@ -73,6 +107,8 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         setLookAndFeel(nullptr);
     }
     void timerCallback() override {
+        if (version != p.restoredVersion)
+            recall();
         auto s = p.model.sample;
         if (s.get() != last) {
             last = s.get();
@@ -118,7 +154,10 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                              "24 bit",
                              "32 bit float",
                              normalise ? "Disable normalization" : "Normalize export",
-                             tail ? "Disable tail" : "Render 6s tail"};
+                             tail ? "Disable tail" : "Render 6s tail",
+                             channels == 2 ? "Export mono" : "Export stereo",
+                             "Collect sample into Documents",
+                             "MIDI learn cutoff (CC " + String(p.learned.load()) + ")"};
         menu(this, items, [this](int n) {
             if (n <= 4)
                 wave.snap = n;
@@ -148,50 +187,72 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                 normalise = !normalise;
             else if (n == 27)
                 tail = !tail;
+            else if (n == 28)
+                channels = 3 - channels;
+            else if (n == 30) {
+                p.learn = true;
+                p.status = "Move a MIDI controller";
+            } else if (n == 29 && p.model.sample) {
+                auto f = p.model.sample->file;
+                auto folder =
+                    File::getSpecialLocation(File::userDocumentsDirectory).getChildFile("DS BOY/Samples");
+                auto dest = folder.getChildFile(f.getFileName()).getNonexistentSibling();
+                if (folder.createDirectory().wasOk() && f.copyFileTo(dest))
+                    p.load(dest, p.params.copyState());
+                else
+                    p.status = "Could not collect sample";
+            }
+            storeUI();
         });
     }
     void exportAudio() {
         if (!p.model.sample || p.render >= 0)
             return;
-        menu(this,
-             {"Full processed", "Selected slice processed", "All slices to new folder", "Original audio"},
-             [this](int n) {
-                 choose(this, "Export WAV", "*.wav", true, [this, n](File f) {
-                     if (!p.model.sample || p.render >= 0)
-                         return;
-                     auto s = p.model;
-                     auto v = p.values();
-                     auto *owner = &p;
-                     int index = n == 2 ? wave.selected : -2, hz = rate, depth = bits, mask = p.fx;
-                     bool normalize = normalise, ring = tail;
-                     double bpm = p.tempo;
-                     if (n == 4) {
-                         for (int i = 0; i < N; i++)
-                             v[i] = controls[i].init;
-                         v[28] = 1;
-                         mask = 0;
-                     }
-                     p.cancel = false;
-                     p.render = 0;
-                     p.pool.addJob(
-                         new Processor::Job([=](ThreadPoolJob *job) {
-                             bool ok = true;
-                             if (n == 3) {
-                                 auto dir = f.getSiblingFile(f.getFileNameWithoutExtension() + " slices")
-                                                .getNonexistentSibling();
-                                 ok = dir.createDirectory().wasOk();
-                                 for (int i = 0; i < int(s.cuts.size()) - 1 && ok && !job->shouldExit();
-                                      i++)
-                                     ok = renderWave(*owner, s, v, dir.getChildFile(String(i + 1) + ".wav"),
-                                                     i, hz, depth, normalize, ring, bpm, mask);
-                             } else
-                                 ok = renderWave(*owner, s, v, f.withFileExtension("wav"), index, hz, depth,
-                                                 normalize, ring, bpm, mask);
-                             owner->render = ok ? -2 : -3;
-                         }),
-                         true);
-                 });
-             });
+        menu(
+            this,
+            {"Full processed", "Selected slice processed", "All slices to new folder", "Original audio"},
+            [this](int n) {
+                choose(this, "Export WAV", "*.wav", true, [this, n](File f) {
+                    if (!p.model.sample || p.render >= 0)
+                        return;
+                    auto s = p.model;
+                    auto v = p.values();
+                    auto *owner = &p;
+                    int index = n == 2 ? wave.selected : -2, hz = rate, depth = bits, mask = p.fx;
+                    if (n != 3 && s.sample->file == f.withFileExtension("wav")) {
+                        p.status = "Choose a new file to preserve the source";
+                        return;
+                    }
+                    int count = channels;
+                    bool normalize = normalise, ring = tail && n != 4;
+                    double bpm = p.tempo;
+                    if (n == 4) {
+                        for (int i = 0; i < N; i++)
+                            v[i] = controls[i].init;
+                        v[28] = 1;
+                        mask = 0;
+                    }
+                    p.cancel = false;
+                    p.render = 0;
+                    p.lastWave = n == 3 ? File() : f.withFileExtension("wav");
+                    p.pool.addJob(
+                        new Processor::Job([=](ThreadPoolJob *job) {
+                            bool ok = true;
+                            if (n == 3) {
+                                auto dir = f.getSiblingFile(f.getFileNameWithoutExtension() + " slices")
+                                               .getNonexistentSibling();
+                                ok = dir.createDirectory().wasOk();
+                                for (int i = 0; i < int(s.cuts.size()) - 1 && ok && !job->shouldExit(); i++)
+                                    ok = renderWave(*owner, s, v, dir.getChildFile(String(i + 1) + ".wav"),
+                                                    i, hz, depth, normalize, ring, bpm, mask, false, count);
+                            } else
+                                ok = renderWave(*owner, s, v, f.withFileExtension("wav"), index, hz, depth,
+                                                normalize, ring, bpm, mask, n == 4, count);
+                            owner->render = ok ? -2 : -3;
+                        }),
+                        true);
+                });
+            });
     }
     void action(int i) {
         auto &m = p.model;
@@ -280,6 +341,10 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
     }
     static constexpr int starts[] = {0, 5, 10, 15, 19, 24, 28, 33};
     void resized() override {
+        if (version >= 0) {
+            p.params.state.setProperty("width", getWidth(), nullptr);
+            p.params.state.setProperty("height", getHeight(), nullptr);
+        }
         auto r = getLocalBounds().reduced(22);
         r.removeFromTop(50);
         auto row = r.removeFromTop(35);
@@ -324,7 +389,15 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         return {keyboard.getX() + mapping(i - 1) * w - w / 3, keyboard.getY(), 2 * w / 3,
                 keyboard.getHeight() * 3 / 5};
     }
+    void mouseDrag(const MouseEvent &e) override {
+        if (e.eventComponent == buttons[11] && e.getDistanceFromDragStart() > 6 && p.render == -2 &&
+            p.lastWave.existsAsFile())
+            DragAndDropContainer::performExternalDragDropOfFiles({p.lastWave.getFullPathName()}, false,
+                                                                 this);
+    }
     void mouseDown(const MouseEvent &e) override {
+        if (e.eventComponent != this)
+            return;
         for (int pass : {-1, 1})
             for (int i = 60; i < 96; i++)
                 if (mapping(i) * pass > 0 && keyRect(i).contains(e.getPosition())) {
