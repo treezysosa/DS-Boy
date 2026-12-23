@@ -71,6 +71,7 @@ int testInstrument() {
     keys.addEvent(MidiMessage::allSoundOff(1), 0);
     proc.processBlock(preview, keys);
     VERIFY(proc.keys == 0 && proc.soundingKey == -1);
+    VERIFY(preview.getMagnitude(0, preview.getNumSamples()) == 0);
     editor->setSize(1260, 850);
     VERIFY(capture(*editor, "Sampler"));
     Lab lab(proc);

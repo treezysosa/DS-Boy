@@ -255,6 +255,8 @@ struct Processor : AudioProcessor, private Timer {
                     if (msg.isNoteOnOrOff())
                         engine.event(*p,
                                      {msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.f});
+                    if (msg.isAllSoundOff())
+                        engine.bus.silence();
                     if (msg.isAllNotesOff() || msg.isAllSoundOff())
                         engine.reset();
                     if (msg.isController() && msg.getControllerNumber() < 120 && learn.exchange(false))

@@ -24,6 +24,7 @@ struct Engine {
     }
     void event(const Project &s, Event e) {
         if (e.key == -1) {
+            bus.silence();
             reset();
             return;
         }

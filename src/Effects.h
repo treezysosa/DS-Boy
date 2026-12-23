@@ -1,20 +1,30 @@
 struct Effects {
     double sr = 44100;
     AudioBuffer<float> echo;
-    int cursor = 0, counter = 0;
+    int cursor = 0, counter = 0, validFrames = 0;
     float held[2]{}, lo[2]{}, band[2]{};
     uint32_t seed = 123;
     void prepare(double rate) {
         sr = rate;
         echo.setSize(2, int(sr * 9) + 2);
         echo.clear();
-        cursor = 0;
+        silence();
+    }
+    void silence() {
+        // Invalidate previous taps in constant time, without clearing seconds of audio on the callback.
+        validFrames = cursor = counter = 0;
+        for (int c = 0; c < 2; c++)
+            held[c] = lo[c] = band[c] = 0;
     }
     void process(float *x, const Values &p, double beat, double phase, int fx) {
         float dt = p[23] > .01f ? float(beat * p[23] * (p[36] > .5 ? 2. / 3 : 1)) : p[19];
-        int back = (cursor + echo.getNumSamples() - jlimit(1, echo.getNumSamples() - 1, int(dt * sr))) %
-                   echo.getNumSamples();
-        float delayed[] = {echo.getSample(0, back), echo.getSample(1, back)};
+        int delay = jlimit(1, echo.getNumSamples() - 1, int(dt * sr));
+        int back = (cursor + echo.getNumSamples() - delay) % echo.getNumSamples();
+        float delayed[2]{};
+        if (validFrames >= delay)
+            for (int c = 0; c < 2; c++)
+                delayed[c] = echo.getSample(c, back);
+        validFrames = jmin(validFrames + 1, echo.getNumSamples());
         float motion = float(.5 + .5 * sin(phase * MathConstants<double>::twoPi));
         float cutoff = (fx & 2048) ? 200 + motion * 7000 : p[10] * (1 - p[12] * motion * .95f);
         float g = float(tan(MathConstants<double>::pi * jmin(sr * .45, double(cutoff)) / sr)),
