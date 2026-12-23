@@ -29,3 +29,9 @@ Run on Windows 10 and 11 with an x64 Intel and AMD PC. Record the Windows build,
 [Windows run 51207817730](https://github.com/treezysosa/DS-Boy/actions/runs/51207817730) passed the smoke suite, silent installer execution and installed-path checks on Windows Server 2022. The archive contains the installed x64 app and VST3 bundle. The plugin exports GetPluginFactory. The octave captions on the small piano keys can be hard to read at default height. Use Range to show fewer octaves or enlarge Note Lab.
 
 ZIP SHA-256 is `8baf1c710f9e949f7dadfb16aec4d3510a4618521470d7d5db6a3057a0f6a8ac`.
+
+## Phase 1 build 7016a33
+
+[Windows CI](https://github.com/treezysosa/DS-Boy/actions/runs/51209254825) passed both CTest suites and verified the installed paths on Windows Server 2022. See [the progress log](DEVELOPMENT_PROGRESS.md) for the test matrix and limits. The ZIP includes the documentation snapshot at build time. For current commands use the repository README.
+
+ZIP SHA-256 is `38615089623794b9684dc4490602d2393d291c67a7bc12821bb7a95593166983`.

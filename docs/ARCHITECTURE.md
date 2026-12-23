@@ -1,0 +1,33 @@
+# Windows architecture
+
+## Build boundary
+
+CMake generates a Visual Studio x64 solution. The VST3 and standalone wrappers link the same JUCE processor. DS BOY targets Windows 10 and 11 on Intel and AMD x64. The build requires MSVC 19.30 or newer and the Windows SDK. CMake fetches JUCE 8.0.6 and checks the checkout revision. Set FETCHCONTENT_SOURCE_DIR_JUCE to an existing Git checkout of that revision for local dependency reuse. Compilation and installation use the network only for setup dependencies. Runtime DSP and analysis are local.
+
+The code currently uses one production translation unit. The headers below are organized by responsibility and included from Plugin.cpp in dependency order. They are not independently linkable libraries. Presets.h is included inside Editor. Keep the existing manufacturer code, plugin code and parameter identifiers stable for project recall.
+
+| Responsibility | Files under src |
+| --- | --- |
+| Host integration, audio callback, asynchronous handoff | Plugin.cpp, Base.h |
+| Background decode, waveform peaks, FFT and monophonic pitch | SampleLoader.h, Analysis.h |
+| BPM scoring and slicing | Tempo.h, Chop.h |
+| Note mapping, voice playback, performance keys and sound processing | Midi.h, Engine.h, Effects.h |
+| Parameter layout, user presets and project serialization | Controls.h, Presets.h, State.h |
+| Offline WAV renderer and MIDI writer | Export.h |
+| Main editor, waveform and shared controls | Editor.h, Wave.h, Theme.h |
+| Piano roll and secondary window | Lab.h, LabWindow.h |
+
+The Windows installer is defined in setup.iss. The CI workflow installs into the temporary runner and copies the installed bundle and executable to the artifact.
+
+## Thread boundaries
+
+* Each processor owns its parameters, model, queue, engine and worker pool. The sampler and Note Lab share the processor. The main editor currently owns the Lab window.
+* Worker jobs decode into private storage in chunks. A generation number invalidates earlier loads. Each job has a separate progress counter. Completion passes through a protected mailbox to the message-thread timer. Replacement, progress and error handling do not require disk operations in processBlock.
+* The message thread publishes a sorted immutable project. The single audio reader pins and rechecks the published pointer. The publisher retains the pinned snapshot and reclaims old snapshots away from the callback. This protocol assumes one processBlock call at a time per instance.
+* Mouse events use a fixed single-producer FIFO. Host events use offsets in the MIDI block. The callback reads atomic parameter values, runs preallocated voices and updates atomic meter and playback fields. Delay memory is prepared before playback. Voice stealing and Note Lab polyphony are bounded. The FIFO currently drops events on overflow. Dedicated stress and allocation tracing are outstanding.
+* Project restoration stages the host state, then loads the referenced audio asynchronously. Wait for analysis before rendering immediately after reopening. Offline WAV export snapshots project data and runs a separate engine on a worker.
+* At shutdown the processor stops its timer and waits for its worker pool. The callback does not join worker threads.
+
+## Tests
+
+The release preset builds the instrument smoke harness and FactoryCheck. The latter runs in a separate Windows process without linking the instrument. It loads the built VST3 module, initializes it, queries its registered classes and unloads it. This covers the factory boundary. A DAW still needs to instantiate and exercise the processor and editor. Use VALIDATION.md for the manual acceptance pass.

@@ -2,7 +2,7 @@
 
 A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
 
-[Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51207817730/artifacts/17611630152) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51207817730)
+[Download the tested preview](https://github.com/treezysosa/DS-Boy/actions/runs/51209254825/artifacts/17611532474) · [Build log](https://github.com/treezysosa/DS-Boy/actions/runs/51209254825)
 
 ![Sampler with a generated pulse sequence](docs/Sampler.png)
 
@@ -62,10 +62,14 @@ Import a saved WAV from Explorer into the Playlist or import the MIDI file into 
 Use Visual Studio 2022 with Desktop development with C++, the Windows SDK, CMake 3.24+, Git and Inno Setup 6. The first configure fetches JUCE 8.0.6. In PowerShell from the repository root run
 
 ```powershell
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DDS_CHECKS=ON
-cmake --build build --config Release --parallel 3
-.\build\Release\Checks.exe
+cmake --preset windows-x64
+cmake --build --preset release
+ctest --preset release --verbose
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup.iss
 ```
+
+The preset selects Visual Studio 2022. For newer Visual Studio generators configure with the appropriate generator name, -A x64 and -DDS_CHECKS=ON, then build and run CTest in Release.
+
+See [development progress](DEVELOPMENT_PROGRESS.md) and [architecture](docs/ARCHITECTURE.md) for the current phase and module boundaries.
 
 Tests use generated A4 sine fixtures, a gated pulse sequence and in-memory MIDI. See [validation](VALIDATION.md) for scope and outstanding work. Review [JUCE licensing](https://juce.com/legal/juce-8-licence/) and applicable distribution terms before shipping. This repository does not grant a commercial JUCE licence.

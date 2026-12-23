@@ -13,4 +13,22 @@ Baseline 13883d9 already contains a playable preview. Its last Windows package c
 
 ### Status
 
-Implementation in progress. Build and tests pending for this revision. No DAW verification yet.
+Phase 1 foundation verified at [7016a33](https://github.com/treezysosa/DS-Boy/commit/7016a33). Phase 2 is next. The instrument remains a preview. Later features present in the baseline have not passed full acceptance.
+
+### Build and test results
+
+[Windows run 51209254825](https://github.com/treezysosa/DS-Boy/actions/runs/51209254825) passed on the windows-2022 runner. MSVC Release x64 produced the standalone, VST3 and Inno Setup installer. The silent install check found both installed targets. The downloaded [ZIP](https://github.com/treezysosa/DS-Boy/actions/runs/51209254825/artifacts/17611532474) passed integrity and SHA-256 comparison.
+
+* CTest instrument passed. Generated fixtures exercised five decoders, missing and invalid inputs, a stale generation, sample analysis, equal slicing, MIDI timing, key mapping, effect activation, finite output and reopening WAV and MIDI exports.
+* Two independent processors were exercised in sequence at 44.1, 48 and 96 kHz with 32, 127, 512 and 1024 frame buffers. These are isolation checks, not concurrent stress measurements.
+* CTest vst3_factory passed in a separate process. The Windows loader initialized the actual module, found Audio Module Class / DS BOY and unloaded it.
+
+### Remaining work and limitations
+
+* Phase 2 should audit the current layout at multiple sizes and DPI settings, fix crowded octave labels and check control feedback. No reference artwork was supplied. Keep one layout for all skins.
+* Phases 3–5 need large-file and cancellation stress tests, broader chop coverage, beat tracking and tempo accuracy evaluation beyond synthetic pulses.
+* Phases 6–9 need listening and automation tests, FIFO overflow handling, improved stretching, full preset management and reliable recall during immediate bounce. The current CLEAN implementation is experimental. Audio is memory-resident and sample recall is asynchronous.
+* Phases 10–12 need host drag tests, export comparisons, broader Note Lab editing and pitch tests, monitor placement and secondary-window lifetime work.
+* Phase 13 needs the ten shared skins and persisted random startup behavior. Phase 14 needs device tests, installer options, licensing review, performance profiling and real DAW testing. FL Studio is first. No DAW, Windows 10/11 client machine or physical audio device has been tested in this run.
+
+See [architecture](docs/ARCHITECTURE.md), [dependency review](docs/DEPENDENCIES.md) and [validation plan](VALIDATION.md).
