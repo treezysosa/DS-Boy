@@ -138,3 +138,9 @@ Plan to extend controller learning across the sound panels without changing auto
 Commit 57ec5df adds per-instance MIDI Learn for 34 dials and faders, coalesced parameter notifications, user preset browsing, renaming and recycling, schema 2 session snapshots and decoded audio checks. Existing parameter IDs remain unchanged. The [project guide](docs/PROJECTS.md) explains collecting, relinking and migrating older saves.
 
 [Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51347449999) passed 2/2 CTest targets, VST3 module loading and the installer check. Verified the ZIP and checksum. FL Studio automation recording, physical controllers and Recycle Bin behavior still need manual validation. Older saves cannot verify source identity. Skin preferences and independent monitor placement await phases 12 and 13. Next is Phase 10 WAV export and FL Studio workflow.
+
+## Phase 10 / WAV export and Playlist workflow
+
+Baseline 6f3e393 has a background WAV renderer, external file drag and basic round-trip tests. Progress restarts per file and normalization pass, a cancelled batch can leave partial output, active repeats can retrigger into tails, and the selected variation lacks an explicit export action.
+
+Plan to isolate export requests, protect sources and existing destinations, stage batches, separate terminal states, add a current-take action, improve rate conversion and verify generated files with the Windows decoder. FL Studio Playlist acceptance needs an actual host.
