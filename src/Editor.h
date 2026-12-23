@@ -351,7 +351,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
                              tail ? "Disable tail" : "Render 6s tail",
                              channels == 2 ? "Export mono" : "Export stereo",
                              "Collect sample into Documents",
-                             "MIDI learn cutoff (CC " + String(p.learned.load()) + ")"};
+                             "MIDI Learn / mappings"};
         menu(this, items, [this](int n) {
             if (n <= 4) {
                 wave.snap = n == 4 ? 1 : n;
@@ -382,8 +382,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             else if (n == 28)
                 channels = 3 - channels;
             else if (n == 30) {
-                p.learn = true;
-                p.status = "Move a MIDI controller";
+                controllerMenu();
             } else if (n == 29 && p.model.sample) {
                 p.collect();
             }

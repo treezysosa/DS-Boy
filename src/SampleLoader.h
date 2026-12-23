@@ -47,6 +47,8 @@ inline std::shared_ptr<Sample> loadSample(const File &file, ThreadPoolJob &job, 
         sample->data.setSize(int(reader->numChannels), int(reader->lengthInSamples));
         constexpr int block = 32768;
         double energy[2]{};
+        // Content tag for accidental substitutions. Path and container metadata are excluded.
+        uint64 tag = 14695981039346656037ULL;
         for (int i = 0; i < sample->size(); i += block) {
             int count = jmin(block, sample->size() - i);
             if (cancelled())
@@ -58,11 +60,16 @@ inline std::shared_ptr<Sample> loadSample(const File &file, ThreadPoolJob &job, 
                 for (int k = 0; k < count; k++) {
                     if (!std::isfinite(samples[k]))
                         samples[k] = 0;
+                    uint32 bits = 0;
+                    std::memcpy(&bits, samples + k, sizeof(bits));
+                    tag = (tag ^ bits) * 1099511628211ULL;
                     energy[c] += double(samples[k]) * samples[k];
                 }
             }
             progress = int(int64(i + count) * 30 / sample->size());
         }
+        sample->audioId = String(sample->rate, 6) + "-" + String(sample->size()) + "-" +
+                          String(sample->data.getNumChannels()) + "-" + String::toHexString(int64(tag));
         reader.reset();
         sample->analysisChannel = energy[1] > energy[0] ? 1 : 0;
         if (!sample->analyse(&job, begin, end, progress, &generation, token) || cancelled())

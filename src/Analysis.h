@@ -7,6 +7,7 @@ struct Note {
 };
 struct Sample {
     File file;
+    String audioId;
     TempoEstimate detected;
     int analysisChannel = 0;
     AudioBuffer<float> data;

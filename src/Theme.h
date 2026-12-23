@@ -14,8 +14,9 @@ struct Surface {
     Processor &p;
     std::unique_ptr<FileChooser> chooser;
     explicit Surface(Processor &proc) : p(proc) {}
-    void choose(Component *owner, String title, String pattern, bool save, std::function<void(File)> fn) {
-        chooser = std::make_unique<FileChooser>(title, File(), pattern);
+    void choose(Component *owner, String title, String pattern, bool save, std::function<void(File)> fn,
+                File initial = {}) {
+        chooser = std::make_unique<FileChooser>(title, initial, pattern);
         chooser->launchAsync(
             (save ? FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting
                   : FileBrowserComponent::openMode) |

@@ -4,6 +4,7 @@
 #include "Chop.h"
 #include "Controls.h"
 #include "Midi.h"
+#include "Controllers.h"
 #include "Variations.h"
 #include "Effects.h"
 #include "Engine.h"
@@ -34,8 +35,7 @@ struct Processor : AudioProcessor, private Timer {
     std::atomic<int> generation{};
     std::shared_ptr<std::atomic<int>> loadProgress;
     int restoredVersion = 0;
-    std::atomic<int> learned{1};
-    std::atomic<bool> learn{};
+    Controllers controllers;
     File lastWave, lastMidi;
     String status = "Drop audio here", missing;
     ThreadPool pool{2};
@@ -65,15 +65,26 @@ struct Processor : AudioProcessor, private Timer {
         Values v;
         for (int i = 0; i < N; i++)
             v[i] = checkedValue(i, raw[i]->load());
+        controllers.overlay(v);
         return v;
     }
     void set(int i, float value) {
+        controllers.pending[i] = -1;
         auto *a = params.getParameter(controls[i].id);
         a->beginChangeGesture();
         a->setValueNotifyingHost(a->convertTo0to1(value));
         a->endChangeGesture();
     }
     std::vector<Note> preview;
+    void storeTempoResult() {
+        auto t = params.state;
+        t.setProperty("detectedBpm", estimate.bpm, nullptr);
+        t.setProperty("detectedConfidence", estimate.confidence, nullptr);
+        t.setProperty("detectedBeat", estimate.firstBeat, nullptr);
+        t.setProperty("detectedMeter", estimate.meter, nullptr);
+        t.setProperty("detectedMatches", estimate.matched, nullptr);
+        t.setProperty("regional", regional, nullptr);
+    }
     void publish(bool auditionSelection = false) {
         model.bank = jlimit(0, jmax(0, (int(model.cuts.size()) - 2) / 21), model.bank);
         auto sorted = model;
@@ -90,6 +101,10 @@ struct Processor : AudioProcessor, private Timer {
             snapshots.end());
         auto t = params.state;
         t.setProperty("path", model.sample ? model.sourceFile().getFullPathName() : missing, nullptr);
+        if (!model.sample && missing.isNotEmpty())
+            return;
+        storeTempoResult();
+        t.setProperty("audioId", model.sample ? model.sample->audioId : String(), nullptr);
         t.setProperty("data", encode(model), nullptr);
         t.setProperty("tempo", model.tempo, nullptr);
         t.setProperty("offset", model.offset, nullptr);
@@ -106,17 +121,36 @@ struct Processor : AudioProcessor, private Timer {
             tree = restored;
             restored = {};
         }
-        if (int(params.state.getProperty("cc", 1)) != learned.load())
-            params.state.setProperty("cc", learned.load(), nullptr);
+        if (!tree.isValid()) {
+            // Reflect coalesced MIDI moves in host automation and the UI off the audio thread.
+            for (int i = 0; i < N; ++i) {
+                int value = controllers.pending[i].load();
+                if (value < 0)
+                    continue;
+                auto *param = params.getParameter(controls[i].id);
+                param->beginChangeGesture();
+                param->setValueNotifyingHost(param->convertTo0to1(Controllers::scaled(i, value)));
+                param->endChangeGesture();
+                controllers.pending[i].compare_exchange_strong(value, -1);
+            }
+            int id = controllers.completed.exchange(-1);
+            if (Controllers::dial(id))
+                status = String(controls[id].id) + " / CC " + String(controllers.number[id].load());
+        }
         if (tree.isValid()) {
             clear();
             params.replaceState(tree);
             ++restoredVersion;
-            learned = int(tree.getProperty("cc", 1));
+            controllers.restore(tree);
+            sound = jlimit(0, 2, int(tree.getProperty("labSound", 1)));
+            labLoop = bool(tree.getProperty("labLoop", false));
             String path = tree["path"].toString();
             if (path.isNotEmpty()) {
                 missing = path;
-                load(File(path), tree);
+                if (File::isAbsolutePath(path))
+                    load(File(path), tree);
+                else
+                    status = "Invalid path / LOCATE original";
             }
         } else if (f)
             f();
@@ -205,6 +239,11 @@ struct Processor : AudioProcessor, private Timer {
                              status = error;
                              return;
                          }
+                         const auto expectedId = state["audioId"].toString();
+                         if (expectedId.isNotEmpty() && expectedId != sample->audioId) {
+                             status = "Different audio / LOCATE original";
+                             return;
+                         }
                          playing = false;
                          labTime = 0;
                          preview.clear();
@@ -215,6 +254,15 @@ struct Processor : AudioProcessor, private Timer {
                          estimate = sample->detected;
                          regional = false;
                          if (state.isValid()) {
+                             if (state.hasProperty("detectedBpm") && expectedId.isNotEmpty()) {
+                                 estimate.bpm = jlimit(0., 600., double(state["detectedBpm"]));
+                                 estimate.confidence = jlimit(0., 1., double(state["detectedConfidence"]));
+                                 estimate.firstBeat =
+                                     jlimit(0., sample->duration(), double(state["detectedBeat"]));
+                                 estimate.meter = int(state["detectedMeter"]);
+                                 estimate.matched = int(state["detectedMatches"]);
+                                 regional = bool(state["regional"]);
+                             }
                              decode(model, state["data"].toString());
                              model.tempo = jlimit(15., 600., double(state["tempo"]));
                              model.offset = jlimit(0., sample->duration(), double(state["offset"]));
@@ -245,6 +293,7 @@ struct Processor : AudioProcessor, private Timer {
                          if (model.sample == sample) {
                              estimate = result;
                              regional = begin != 0 || end > 0;
+                             storeTempoResult();
                              status = tempoMessage();
                          }
                      };
@@ -321,7 +370,7 @@ struct Processor : AudioProcessor, private Timer {
     std::array<const Note *, 32> sounding{};
     size_t nextNote = 0;
     double expected = -1;
-    float controller = -1, priorCutoff = -1;
+
     std::atomic<double> hostBeat{};
     std::atomic<int> hostNumerator{4}, hostDenominator{4};
     double pianoAge = 0;
@@ -364,12 +413,6 @@ struct Processor : AudioProcessor, private Timer {
             }
         hasHostTempo = validBpm;
         tempo = float(bpm);
-        if (settings[10] != priorCutoff) {
-            priorCutoff = settings[10];
-            controller = -1;
-        }
-        if (controller >= 0)
-            settings[10] = controller;
         if (audioSource != p->sample.get()) {
             audioSource = p->sample.get();
             previewFrame = -1;
@@ -421,10 +464,11 @@ struct Processor : AudioProcessor, private Timer {
                     }
                     if (msg.isAllNotesOff() || msg.isAllSoundOff())
                         engine.reset();
-                    if (msg.isController() && msg.getControllerNumber() < 120 && learn.exchange(false))
-                        learned = msg.getControllerNumber();
-                    if (msg.isController() && msg.getControllerNumber() == learned)
-                        controller = settings[10] = 30 + 19970 * msg.getControllerValue() / 127.f;
+                    if (msg.isController() && msg.getControllerNumber() < 120) {
+                        controllers.receive(msg.getControllerNumber(), msg.getControllerValue(), settings);
+                        engine.p[8] = settings[8];
+                        engine.p[9] = settings[9];
+                    }
                 }
             }
             float x[2]{};
@@ -521,16 +565,44 @@ struct Processor : AudioProcessor, private Timer {
         return l.getMainOutputChannelSet() == AudioChannelSet::stereo();
     }
     void getStateInformation(MemoryBlock &b) override {
-        if (auto xml = params.copyState().createXml())
+        ValueTree tree;
+        {
+            ScopedLock l(lock);
+            if (restored.isValid())
+                tree = restored.createCopy();
+        }
+        if (!tree.isValid()) {
+            tree = params.copyState();
+            controllers.save(tree);
+            tree.setProperty("schema", 2, nullptr);
+        }
+        if (auto xml = tree.createXml())
             copyXmlToBinary(*xml, b);
     }
-    void setStateInformation(const void *data, int size) override {
-        if (auto x = getXmlFromBinary(data, size))
-            if (x->hasTagName("DSBoy")) {
-                ScopedLock l(lock);
-                restored = ValueTree::fromXml(*x);
+    bool queueState(const void *data, int size) {
+        if (auto x = getXmlFromBinary(data, size)) {
+            if (!x->hasTagName("DSBoy") || x->getIntAttribute("schema", 1) > 2)
+                return false;
+            auto tree = ValueTree::fromXml(*x);
+            for (int i = 0; i < N; ++i) {
+                auto node = tree.getChildWithProperty("id", String(controls[i].id));
+                if (!node.isValid() && i == delayMix && !tree.hasProperty("schema")) {
+                    node = ValueTree("PARAM");
+                    node.setProperty("id", controls[i].id, nullptr);
+                    node.setProperty("value", controls[i].init, nullptr);
+                    tree.appendChild(node, nullptr);
+                }
+                if (!node.hasType("PARAM") || !node.hasProperty("value") ||
+                    !std::isfinite(float(node["value"])))
+                    return false;
             }
+            ScopedLock l(lock);
+            restored = tree;
+            return true;
+        }
+        return false;
     }
+    void setStateInformation(const void *data, int size) override { queueState(data, size); }
     const String getName() const override { return "DS BOY"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
@@ -550,6 +622,7 @@ AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new Processor; }
 #include "Wave.h"
 #include "Lab.h"
 #include "LabWindow.h"
+#include "PresetFiles.h"
 #include "Editor.h"
 #if DS_CHECKS
 #include "../tests/Checks.h"

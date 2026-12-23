@@ -126,3 +126,9 @@ Plan to implement bounded waveform-matched overlap-add on the resident sample, r
 Commit 87563fd implements stereo waveform-matched CLEAN, corrected gate phase for negative PPQ and reversible 12-take banks. Preview a slice or FULL source once, regenerate, keep or restore across editor reopen. See [playback guide](docs/PLAYBACK.md).
 
 [Windows x64 Release](https://github.com/treezysosa/DS-Boy/actions/runs/51345681089) passed both CTest targets and installation verification. The ZIP passed integrity and checksum checks. Real music listening tests, FL Studio integration and high-polyphony profiling remain open. Very short slices and large ratios may repeat or soften transients. Next is Phase 9 MIDI, automation, presets and project restoration.
+
+## Phase 9 / MIDI, automation, presets and project restoration
+
+Baseline abbb546 includes timestamped note events, APVTS and a single cutoff mapping, three factory patches, file dialogs and asynchronous project restore. Preset management relies on Explorer. Restores trust filenames, and an immediate save can miss a just-learned controller.
+
+Plan to extend controller learning across the sound panels without changing automation IDs, add preset library operations and validation, version project snapshots, verify decoded audio before attaching edits and exercise round trips and failure cases on Windows.

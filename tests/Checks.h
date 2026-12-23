@@ -9,6 +9,7 @@
 #include "Foundation.h"
 #include "Interface.h"
 #include "Samples.h"
+#include "Projects.h"
 #include "Chopping.h"
 #include "Tempo.h"
 #include "Performance.h"
@@ -21,6 +22,7 @@ int testInstrument() {
     auto directory = File::getCurrentWorkingDirectory().getChildFile("tests");
     VERIFY(testFoundation(directory) == 0);
     VERIFY(checkSamples(directory) == 0);
+    VERIFY(checkProjects(directory) == 0);
     VERIFY(checkChopping() == 0);
     VERIFY(checkTempo() == 0);
     VERIFY(checkPerformance() == 0);
