@@ -17,92 +17,21 @@ enum Edit {
     removeDC,
     amplify,
     attenuate,
-    take,
-    appendTake,
     saveRange
 };
-struct Recording {
-    std::shared_ptr<Sample> audio;
-    std::atomic<int> frames{0};
-    bool append = false, triggered = false;
-    int mode = 0;
-};
-Recording recording;
-std::atomic<bool> armed{}, writing{};
-std::atomic<double> deviceRate{};
 bool rangeLoop = false;
 int previewStart = 0, previewEnd = 0;
 
-void arm(int mode, bool append, int seconds) {
-    double rate = deviceRate.load();
-    if (!mixer)
-        return;
-    if (recording.audio || progress >= 0 || rate < 8000 || rate > 384000)
-        return;
-    if (append && model.sample && model.sample->rate != rate) {
-        status = "Append requires matching sample rates";
-        return;
-    }
-    auto audio = std::make_shared<Sample>();
-    audio->rate = rate;
-    audio->data.setSize(2, int(rate * seconds));
-    recording.audio = audio;
-    recording.frames = 0;
-    recording.mode = mode;
-    recording.append = append && model.sample != nullptr;
-    recording.triggered = false;
-    armed = true;
-}
-void captureInput(const AudioBuffer<float> &input, bool transport) {
-    if (!armed)
-        return;
-    writing = true;
-    if (armed) {
-        auto &s = *recording.audio;
-        int pos = recording.frames.load();
-        if (s.rate != engine.sr)
-            armed = false;
-        for (int i = 0; i < input.getNumSamples() && armed; ++i) {
-            float l = input.getSample(0, i), r = input.getSample(1, i);
-            if (!recording.triggered) {
-                if (recording.mode == 1 && jmax(std::abs(l), std::abs(r)) < .001f)
-                    continue;
-                if (recording.mode == 2 && !transport)
-                    continue;
-                recording.triggered = true;
-            }
-            s.data.setSample(0, pos, l);
-            s.data.setSample(1, pos++, r);
-            if (pos >= s.size())
-                armed = false;
-        }
-        recording.frames = pos;
-    }
-    writing = false;
-}
-void finishRecording() {
-    if (armed || writing || !recording.audio)
-        return;
-    auto audio = std::move(recording.audio);
-    int n = recording.frames.load();
-    if (n == 0) {
-        status = "No input recorded";
-        return;
-    }
-    editAudio(recording.append ? appendTake : take, 0, 0, {audio, 0, n});
-}
 void historyStep(bool backwards) {
     auto &from = backwards ? past : future;
     auto &to = backwards ? future : past;
-    if (from.empty() || progress >= 0 || recording.audio)
+    if (from.empty() || progress >= 0)
         return;
     to.push_back(model);
     model = std::move(from.back());
     from.pop_back();
     estimate = model.sample ? model.sample->detected : TempoEstimate{};
     regional = false;
-    playing = false;
-    labTime = 0;
     variations = {};
     publish();
     status = backwards ? "Undo" : "Redo";
@@ -124,17 +53,13 @@ static bool writeEdit(File dest, const AudioBuffer<float> &data, double rate) {
 }
 void editAudio(Edit op, int a, int b, Clip clip, File target = {}) {
     auto s = model.sample;
-    if (progress >= 0 || recording.audio || (!s && op != take))
+    if (progress >= 0 || !s)
         return;
     int n = s ? s->size() : 0;
-    if (op == appendTake)
-        a = b = n;
-    if (op == take)
-        a = 0, b = n;
     if (a < 0 || b > n || a > b)
         return;
-    bool insert = op == paste || op == take || op == appendTake;
-    if (insert && (!clip.audio || (op != take && s->rate != clip.audio->rate))) {
+    bool insert = op == paste;
+    if (insert && (!clip.audio || (s->rate != clip.audio->rate))) {
         status = "Copy audio first / match sample rates";
         return;
     }
@@ -151,10 +76,10 @@ void editAudio(Edit op, int a, int b, Clip clip, File target = {}) {
     }
     startJob(
         "Editing", "Waveform", [=](ThreadPoolJob &job, std::atomic<int> &count, int token) -> Completion {
-            int channels = op == take ? 2 : s->data.getNumChannels();
+            int channels = s->data.getNumChannels();
             if (insert)
                 channels = jmax(channels, clip.audio->data.getNumChannels());
-            double rate = op == take ? clip.audio->rate : s->rate;
+            double rate = s->rate;
             AudioBuffer<float> out(channels, length);
             float peak = op == normalizeRange ? s->data.getMagnitude(a, b - a) : 1.f;
             for (int c = 0; c < channels; ++c) {
@@ -229,7 +154,7 @@ void editAudio(Edit op, int a, int b, Clip clip, File target = {}) {
                 }
                 if (past.size() > 16)
                     past.erase(past.begin());
-                bool reset = length != n || op == take;
+                bool reset = length != n;
                 if (reset)
                     model = {};
                 model.sample = next;
@@ -241,9 +166,6 @@ void editAudio(Edit op, int a, int b, Clip clip, File target = {}) {
                         model.tempo = estimate.bpm;
                     model.cuts = {0, length};
                 }
-                playing = false;
-                labTime = 0;
-                preview.clear();
                 variations = {};
                 missing = {};
                 publish();

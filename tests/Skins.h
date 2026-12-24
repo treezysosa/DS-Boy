@@ -1,17 +1,16 @@
-int checkSkins(Processor &p, Editor &editor, Lab &lab) {
+int checkSkins(Processor &p, Editor &editor) {
     auto &theme = p.theme;
     auto &picker = editor.picker;
     const auto original = p.values();
     const auto source = p.model.sample;
     const auto notes = encode(p.model);
-    const auto pixel = source->spectrum.getPixelAt(5, 50);
     auto layout = [](Component &root) {
         std::vector<Rect> bounds;
         for (auto *child : root.getChildren())
             bounds.push_back(child->getBounds());
         return bounds;
     };
-    const auto mainLayout = layout(editor), labLayout = layout(lab);
+    const auto mainLayout = layout(editor);
     auto image = [](Component &root) { return root.createComponentSnapshot(root.getLocalBounds()); };
     auto write = [](Image bitmap, String name) {
         auto file = File::getCurrentWorkingDirectory().getChildFile(name + ".png");
@@ -37,16 +36,14 @@ int checkSkins(Processor &p, Editor &editor, Lab &lab) {
     for (int i = 0; i < 10; ++i) {
         manager.preview(i);
         VERIFY(theme.active == i && control.theme.active == 0);
-        VERIFY(layout(editor) == mainLayout && layout(lab) == labLayout);
+        VERIFY(layout(editor) == mainLayout);
         VERIFY(p.values() == original && source == p.model.sample && encode(p.model) == notes);
-        auto main = image(editor), roll = image(lab);
-        VERIFY(lab.renderedTheme == i && source->spectrum.getPixelAt(5, 50) == pixel);
-        auto tone = lab.display.getPixelAt(5, 50).getARGB();
+        auto main = image(editor);
+        auto tone = theme.current().primary.interpolatedWith(theme.current().secondary, .35f).getARGB();
         VERIFY(std::find(tones.begin(), tones.end(), tone) == tones.end());
         tones.push_back(tone);
         const String name = theme.current().name;
         VERIFY(write(main, "Skins/" + name));
-        VERIFY(write(roll, "Skins/" + name + " - Note Lab"));
         int x = (i % 2) * 640, y = (i / 2) * 470;
         label(sheet, {x, y, 640, 38}, name, theme.current().primary, 20);
         sheet.drawImage(main, x + 8, y + 38, 624, 421, 0, 0, main.getWidth(), main.getHeight());
@@ -97,9 +94,7 @@ int checkSkins(Processor &p, Editor &editor, Lab &lab) {
     const auto random = instance.theme.active;
     for (int i = 0; i < 2; ++i) {
         Editor reopened(instance);
-        reopened.showLab(true);
-        VERIFY(instance.theme.active == random && &instance.workspace->lab.skin.theme == &instance.theme);
-        instance.workspace->close();
+        VERIFY(instance.theme.active == random);
     }
     VERIFY(instance.theme.save(instance.theme.manual, false));
     ThemeManager restored(theme.file);

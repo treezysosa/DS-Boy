@@ -27,7 +27,7 @@ For a batch, the name in the save dialog sets a prefix. Entering Drums.wav creat
 * Rates are 44.1, 48 and 96 kHz. Choose 16-bit PCM, 24-bit PCM or 32-bit float. Mono averages the two channels, so opposite polarities can cancel. Stereo preserves the left and right outputs.
 * Normalize performs a peak scan and a second render. Each non-silent file targets 0.99 peak. Leave normalization off to preserve level relationships between slices. Reduce output gain if integer exports clip.
 * The optional six-second tail stops voice retriggers and noise generation at the end of one pass while letting the filter and delay decay. A long delay or high feedback can outlast the tail. Original audio has no tail.
-* Export captures the current source, cuts, parameter values, active performance effects and tempo when you select the mode. Use LATCH before exporting to hold an effect. The file starts on a fresh effect clock. Live MIDI gestures, Note Lab audition and future host automation are excluded. LOOP and GATE are disabled for rendering.
+* Export captures the current source, cuts, parameter values, active performance effects and tempo when you select the mode. Use LATCH before exporting to hold an effect. The file starts on a fresh effect clock. Live MIDI gestures and future host automation are excluded. LOOP and GATE are disabled for rendering.
 * The project saves rate, depth, channels, normalization and tail preferences. The default is 48 kHz, 24-bit stereo without normalization or tail.
 
 ## Cancellation and recovery

@@ -6,11 +6,11 @@ Use **LOAD** or drop one local audio file onto the sampler. Supported extensions
 
 1. **Decoding** reads blocks of up to 32,768 frames. The first 30% of the progress scale represents this step.
 2. **Analyzing** builds the waveform, spectral display, onset information and monophonic pitch candidates. Peaks include both stereo channels. Spectral and pitch analysis uses the channel with the greater total energy to avoid cancellation between channels. The result can miss events confined to the quieter side.
-3. **Finishing** estimates tempo and hands the completed sample to the main sampler and Note Lab together. Percentages track work units, not elapsed time.
+3. **Finishing** estimates tempo and hands the completed sample to the main sampler. Percentages track work units, not elapsed time.
 
-During loading, both windows continue to show the existing sample. Press **CANCEL** to discard the request or start another import to supersede it. File operations already in progress can take time to return. A failed replacement leaves the previous sample and edits intact. A successful new import starts a new set of cuts and clears the previous roll. Save a preset first if you need those edits later.
+During loading, the sampler continues to show the existing sample. Press **CANCEL** to discard the request or start another import to supersede it. File operations already in progress can take time to return. A failed replacement leaves the previous sample and edits intact. A successful new import starts a new set of cuts. Save a preset first if you need those edits later.
 
-**PREVIEW** plays the entire loaded source once at its original pitch and speed. It bypasses the slice, pitch, effect and loop controls. It follows Volume and Master and uses short edge fades. Press it again to stop preview. Other voices can sound at the same time. Use **STOP** for the sampler and Note Lab transport. Click the waveform to audition a processed slice instead.
+**PREVIEW** plays the entire loaded source once at its original pitch and speed. It bypasses the slice, pitch, effect and loop controls. It follows Volume and Master and uses short edge fades. Press it again to stop preview. Other voices can sound at the same time. Use **STOP** for the sampler transport. Click the waveform to audition a processed slice instead.
 
 **CLEAR** cancels any sample job and removes the sample, cuts and notes from the current instance. It leaves files on disk untouched. A running WAV export has its own snapshot and **CANCEL WAV** control.
 

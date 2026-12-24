@@ -72,9 +72,6 @@ struct Skin : LookAndFeel_V4, private ChangeListener {
                 g.fillPath(triangle);
             } else if (transport == 3) {
                 g.fillRoundedRectangle(x - 8, y - 8, 16, 16, 2);
-            } else if (transport == 32) {
-                g.setColour(button.getToggleState() ? ink : Colours::salmon);
-                g.fillEllipse(x - 9, y - 9, 18, 18);
             } else {
                 Path loop;
                 loop.startNewSubPath(x, y);

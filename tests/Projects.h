@@ -45,7 +45,7 @@ int checkProjects(const File &fixtures) {
     VERIFY(q.estimate.bpm == 91.5 && q.regional && q.estimate.matched == 8);
     VERIFY(q.controllers.number[30] == 74 && q.controllers.number[10] == 1 && q.values()[30] == 1.f);
     VERIFY(q.values()[5] == -3 && q.values()[37] == 1 && q.values()[delayMix] == .25f);
-    VERIFY(q.labLoop && q.sound == 2 && double(q.params.state["labGain"]) == 2.5);
+    VERIFY(double(q.params.state["labGain"]) == 2.5);
     VERIFY(int(q.params.state["meter"]) == 3);
     q.controllers.learning = 28;
     midi.addEvent(MidiMessage::controllerEvent(3, 74, 0), 0);

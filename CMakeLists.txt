@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(DSBoy VERSION 0.2.0 LANGUAGES C CXX)
+project(DSBoy VERSION 0.2.1 LANGUAGES C CXX)
 if(NOT WIN32 OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC"
    OR MSVC_VERSION LESS 1930 OR NOT CMAKE_VS_PLATFORM_NAME STREQUAL "x64"
    OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8
@@ -24,7 +24,7 @@ juce_add_plugin(DSBoy COMPANY_NAME "Treezy" PLUGIN_MANUFACTURER_CODE Trzy PLUGIN
 target_sources(DSBoy PRIVATE src/Plugin.cpp
     src/Base.h src/SampleLoader.h src/Analysis.h src/Tempo.h src/TempoControls.h src/Chop.h
     src/Controls.h src/Midi.h src/Effects.h src/Engine.h src/State.h src/Export.h
-    src/Palette.h src/SkinPicker.h src/Theme.h src/Wave.h src/Lab.h src/LabWindow.h src/Presets.h src/Editor.h)
+    src/Palette.h src/SkinPicker.h src/Theme.h src/Wave.h src/WaveDesk.h src/AudioEdits.h src/Presets.h src/Editor.h)
 target_compile_features(DSBoy PRIVATE cxx_std_17)
 target_compile_options(DSBoy PRIVATE /utf-8)
 target_compile_definitions(DSBoy PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
@@ -56,12 +56,3 @@ if(DS_ASIO_COMMON)
     target_include_directories(DSBoy PRIVATE "${DS_ASIO_COMMON}")
     target_compile_definitions(DSBoy PUBLIC JUCE_ASIO=1)
 endif()
-
-juce_add_plugin(DSBoyFX COMPANY_NAME "Treezy" PLUGIN_MANUFACTURER_CODE Trzy PLUGIN_CODE DsFx
-    IS_SYNTH FALSE NEEDS_MIDI_INPUT TRUE FORMATS VST3 PRODUCT_NAME "DS BOY FX")
-target_sources(DSBoyFX PRIVATE src/Plugin.cpp)
-target_compile_features(DSBoyFX PRIVATE cxx_std_17)
-target_compile_options(DSBoyFX PRIVATE /utf-8)
-target_compile_definitions(DSBoyFX PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
-    JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_USE_MP3AUDIOFORMAT=1 JUCE_USE_FLAC=1 JUCE_USE_OGGVORBIS=1)
-target_link_libraries(DSBoyFX PRIVATE juce::juce_audio_utils juce::juce_dsp)

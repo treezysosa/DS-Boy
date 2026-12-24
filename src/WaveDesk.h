@@ -3,52 +3,17 @@ struct WaveDesk final : Component, Surface {
     OwnedArray<TextButton> tools;
     std::function<void(int)> command;
     std::weak_ptr<Sample> last;
-    int cursor = 0, anchor = 0, recordMode = 1, duration = 30;
-    bool looping = false, append = false, scrolling = false;
+    int cursor = 0, anchor = 0;
+    bool looping = false, scrolling = false;
     Rect track;
-    std::vector<float> livePeaks;
-    int peakFrames = 0;
-    void paintRecording(Graphics &g, Rect area) {
-        auto &s = *p.recording.audio;
-        const int frames = p.recording.frames.load();
-        if (peakFrames > frames || int(livePeaks.size()) != area.getWidth()) {
-            peakFrames = 0;
-            livePeaks.assign(area.getWidth(), 0.f);
-        }
-        // Read only the immutable prefix published by the audio thread.
-        int stride = (s.size() + area.getWidth() - 1) / area.getWidth();
-        while (peakFrames < frames) {
-            int col = peakFrames / stride;
-            int count = jmin(frames - peakFrames, stride - peakFrames % stride);
-            float peak = 0;
-            for (int ch = 0; ch < 2; ++ch) {
-                auto *samples = s.data.getReadPointer(ch, peakFrames);
-                for (int i = 0; i < count; ++i)
-                    peak = jmax(peak, std::abs(samples[i]));
-            }
-            livePeaks[col] = jmax(livePeaks[col], peak);
-            peakFrames += count;
-        }
-        if (!frames) {
-            label(g, area, "ARMED   /   Waiting for input or transport", Colours::salmon, 24);
-            return;
-        }
-        g.setColour(Colours::salmon);
-        for (int i = 0; i <= jmin(area.getWidth() - 1, frames / stride); ++i) {
-            float h = jmin(1.f, livePeaks[i]) * area.getHeight() * .45f;
-            g.drawVerticalLine(area.getX() + i, area.getCentreY() - h, area.getCentreY() + h + 1);
-        }
-    }
     explicit WaveDesk(Processor &proc) : Surface(proc), view(proc) {
         setWantsKeyboardFocus(true);
         setOpaque(true);
-        StringArray names{"LOOP",     "PLAY",   "STOP",    "OPEN",     "SAVE AS", "UNDO",   "REDO",
-                          "SAMPLER",  "CUT",    "COPY",    "PASTE",    "DELETE",  "CROP",   "SILENCE",
-                          "REVERSE",  "NORM",   "FADE IN", "FADE OUT", "DC FIX",  "+3 dB",  "-3 dB",
-                          "ALL",      "MARK",   "CHOP",    "FIT",      "ZOOM -",  "ZOOM +", "FIND BPM",
-                          "NOTE LAB", "EXPORT", "CANCEL"};
-        if (p.mixer)
-            names.addArray(StringArray{"REC", "ON INPUT", "30 s", "APPEND"});
+        StringArray names{"LOOP",   "PLAY",    "STOP",    "OPEN",     "SAVE AS", "UNDO",
+                          "REDO",   "SAMPLER", "CUT",     "COPY",     "PASTE",   "DELETE",
+                          "CROP",   "SILENCE", "REVERSE", "NORM",     "FADE IN", "FADE OUT",
+                          "DC FIX", "+3 dB",   "-3 dB",   "ALL",      "MARK",    "CHOP",
+                          "FIT",    "ZOOM -",  "ZOOM +",  "FIND BPM", "EXPORT",  "CANCEL"};
         for (auto name : names) {
             int i = tools.size();
             auto *button = tools.add(new TextButton(name));
@@ -59,7 +24,7 @@ struct WaveDesk final : Component, Surface {
                 button->setTooltip("Remove DC offset");
             if (i == 21)
                 button->setTooltip("Select all audio");
-            if (i < 3 || i == 31) {
+            if (i < 3) {
                 button->getProperties().set("transport", i + 1);
                 button->setTooltip(name);
             }
@@ -74,23 +39,21 @@ struct WaveDesk final : Component, Surface {
             view.scroll = 0;
             cursor = view.selected = 0;
         }
-        auto ready = p.model.sample != nullptr && p.progress < 0 && !p.recording.audio;
+        auto ready = p.model.sample != nullptr && p.progress < 0;
         for (int i = 0; i < tools.size(); ++i) {
             bool enabled = ready;
-            if (i == 0 || i == 2 || ((i == 7 || i == 28) && !p.recording.audio))
+            if (i == 0 || i == 2 || i == 7)
                 enabled = true;
-            if (i == 3 || i >= 31)
-                enabled = !p.recording.audio && p.progress < 0;
+            if (i == 3)
+                enabled = p.progress < 0;
             if (i == 5 || i == 6)
-                enabled = !(i == 5 ? p.past : p.future).empty() && p.progress < 0 && !p.recording.audio;
+                enabled = !(i == 5 ? p.past : p.future).empty() && p.progress < 0;
             if (i == 10)
                 enabled = ready && p.clipboard.audio != nullptr;
-            if (i == 30)
+            if (i == 29)
                 enabled = p.progress >= 0;
             tools[i]->setEnabled(enabled);
-            tools[i]->setToggleState((i == 0 && looping) || (i == 1 && p.previewing) ||
-                                         (i == 31 && p.armed) || (i == 34 && append),
-                                     dontSendNotification);
+            tools[i]->setToggleState((i == 0 && looping) || (i == 1 && p.previewing), dontSendNotification);
         }
         repaint();
     }
@@ -118,7 +81,6 @@ struct WaveDesk final : Component, Surface {
             play();
             break;
         case 2:
-            p.armed = false;
             command(21);
             break;
         case 3:
@@ -196,35 +158,17 @@ struct WaveDesk final : Component, Surface {
             p.findTempo(a, b);
             break;
         case 28:
-            command(10);
-            break;
-        case 29:
             command(11);
             break;
-        case 30:
+        case 29:
             p.cancelLoad();
-            break;
-        case 31:
-            livePeaks.clear();
-            p.arm(recordMode, append, duration);
-            break;
-        case 32:
-            recordMode = (recordMode + 1) % 3;
-            tools[i]->setButtonText(recordMode == 0 ? "NOW" : recordMode == 1 ? "ON INPUT" : "ON PLAY");
-            break;
-        case 33:
-            duration = duration == 30 ? 60 : duration == 60 ? 10 : 30;
-            tools[i]->setButtonText(String(duration) + " s");
-            break;
-        case 34:
-            append = !append;
             break;
         }
         sync();
     }
     bool keyPressed(const KeyPress &k) override {
         if (k == KeyPress::spaceKey)
-            run(p.previewing || p.armed ? 2 : 1);
+            run(p.previewing ? 2 : 1);
         else if (k == KeyPress::deleteKey)
             run(11);
         else if (k.getModifiers().isCommandDown()) {
@@ -246,12 +190,10 @@ struct WaveDesk final : Component, Surface {
         row(0, 3, {16, 17, 242, 54});
         row(3, 4, {16, 94, 370, 47});
         row(7, 1, {w - 161, 10, 145, 39});
-        if (p.mixer)
-            row(31, 4, {260, 17, 360, 54});
         row(8, 8, {w / 2, 54, w / 2 - 16, 49});
         row(16, 8, {w / 2, 103, w / 2 - 16, 49});
         row(24, 3, {12, h - 46, 228, 40});
-        row(27, 4, {w - 416, h - 46, 404, 40});
+        row(27, 3, {w - 416, h - 46, 404, 40});
         view.setBounds(10, 196, w - 20, h - 284);
         track = {10, h - 84, w - 20, 32};
     }
@@ -261,21 +203,14 @@ struct WaveDesk final : Component, Surface {
         g.fillAll(Colour(0xff20252e));
         g.setGradientFill(ColourGradient(Colour(0xff71757e), 0, 0, Colour(0xff464b56), 0, 160, false));
         g.fillRect(0, 0, w, 158);
-        label(g, {w / 2, 8, w / 2 - 175, 40},
-              p.mixer ? "DS BOY FX    /    RECORDER" : "DS BOY    /    WAVE EDITOR", paper, 21);
-        if (!p.mixer)
-            label(g, {269, 17, w / 2 - 275, 54}, "CHANNEL RACK   /   INSTRUMENT", paper, 18);
-        label(g, {386, 90, w / 2 - 388, 55},
-              p.armed
-                  ? "REC   " + String(p.recording.frames.load() / jmax(1., p.deviceRate.load()), 2) + " s"
-                  : String(p.tempo.load(), 1) + " BPM",
-              p.armed ? Colours::salmon : paper, 18);
+        label(g, {w / 2, 8, w / 2 - 175, 40}, "DS BOY    /    WAVE EDITOR", paper, 21);
+        label(g, {269, 17, w / 2 - 275, 54}, "CHANNEL RACK   /   INSTRUMENT", paper, 18);
+        label(g, {386, 90, w / 2 - 388, 55}, String(p.tempo.load(), 1) + " BPM", paper, 18);
         auto s = p.model.sample;
         label(g, {14, 158, w / 2, 38},
               s ? s->file.getFileName() + "     /     " + String(int(s->rate)) + " Hz     /     " +
                       (s->data.getNumChannels() == 2 ? "STEREO" : "MONO")
-              : p.recording.audio ? "STEREO INPUT"
-                                  : "NO SAMPLE",
+                : "NO SAMPLE",
               paper, 16);
         label(
             g, {w / 2, 158, w / 2 - 14, 38},
@@ -294,9 +229,7 @@ struct WaveDesk final : Component, Surface {
             g.setColour(Colours::black.withAlpha(i == 4 ? .35f : .11f));
             g.drawHorizontalLine(r.getY() + r.getHeight() * i / 8, float(r.getX()), float(r.getRight()));
         }
-        if (p.recording.audio)
-            paintRecording(g, r);
-        else if (!s)
+        if (!s)
             label(g, r.withTrimmedTop(r.getHeight() - 82), "Click to load a sample", muted, 27);
         else {
             Graphics::ScopedSaveState saved(g);

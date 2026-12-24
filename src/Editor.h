@@ -2,7 +2,6 @@
 struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
     Skin skin{p.theme, *this};
     WaveDesk desk{p};
-    TextButton deskButton{"WAVE EDITOR"};
     SkinButton appearance{p.theme};
     SkinPicker picker{p.theme};
     int version = -1;
@@ -176,12 +175,6 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
                 jlimit(720, 1400, int(tree.getProperty("height", 850))));
     }
     Wave wave;
-    void showLab(bool docked, bool centre = false) {
-        if (!p.workspace)
-            p.workspace = std::make_shared<LabWorkspace>(p);
-        p.workspace->attach(*this);
-        p.workspace->open(docked, centre);
-    }
     OwnedArray<TextButton> buttons;
     OwnedArray<Slider> dials;
     OwnedArray<AudioProcessorValueTreeState::SliderAttachment> attachments;
@@ -201,9 +194,7 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
     Editor(Processor &proc) : Surface(proc), wave(proc) {
         setLookAndFeel(&skin);
         addAndMakeVisible(appearance);
-        addAndMakeVisible(deskButton);
         desk.command = [this](int i) { action(i); };
-        deskButton.onClick = [this] { desk.setVisible(true); desk.sync(); };
         addChildComponent(picker);
         appearance.onClick = [this] { picker.open(); };
         addAndMakeVisible(wave);
@@ -227,11 +218,11 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
                 p.cancel = true;
         };
         cancelExport.setVisible(false);
-        StringArray names = {"LOAD",     "AUTO CHOP",  "FIND BPM", "EDIT",        "FULL",
-                             "SYNC",     "LOOP",       "TRIPLET",  "CLEAN",       "RANDOM",
-                             "NOTE LAB", "EXPORT WAV", "PRESETS",  "SETTINGS",    "UNDO",
-                             "REDO",     "BANK -",     "BANK +",   "REV",         "GATE",
-                             "LATCH",    "STOP",       "CLEAR",    "BPM OPTIONS", "CANCEL"};
+        StringArray names = {"LOAD",  "AUTO CHOP",  "FIND BPM", "EDIT",        "FULL",
+                             "SYNC",  "LOOP",       "TRIPLET",  "CLEAN",       "RANDOM",
+                             "WAVE",  "EXPORT WAV", "PRESETS",  "SETTINGS",    "UNDO",
+                             "REDO",  "BANK -",     "BANK +",   "REV",         "GATE",
+                             "LATCH", "STOP",       "CLEAR",    "BPM OPTIONS", "CANCEL"};
         for (auto name : names) {
             int i = buttons.size();
             auto *b = buttons.add(new TextButton(name));
@@ -310,8 +301,6 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
         addAndMakeVisible(desk);
         desk.sync();
         buttons[11]->addMouseListener(this, false);
-        if (p.workspace)
-            p.workspace->attach(*this);
         startTimerHz(25);
     }
     ~Editor() override {
@@ -319,12 +308,11 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
         if (key >= 0)
             p.send({key, 0});
         stopTimer();
-        if (p.workspace)
-            p.workspace->release(*this);
         setLookAndFeel(nullptr);
     }
     void timerCallback() override {
-        if (desk.isVisible()) desk.sync();
+        if (desk.isVisible())
+            desk.sync();
         if (version != p.restoredVersion)
             recall();
         auto s = p.model.sample;
@@ -342,7 +330,6 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
         }
         for (int id : {1, 2, 3, 9, 11, 22, 23})
             buttons[id]->setEnabled(s != nullptr);
-        buttons[10]->setToggleState(p.workspace && p.workspace->isVisible(), dontSendNotification);
         buttons[14]->setEnabled(!wave.undo.empty());
         buttons[15]->setEnabled(!wave.redo.empty());
         buttons[16]->setEnabled(p.model.bank > 0);
@@ -415,8 +402,6 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
                              channels == 2 ? "Export mono" : "Export stereo",
                              "Collect sample into Documents",
                              "MIDI Learn / mappings",
-                             "Note Lab / dock inside sampler",
-                             "Note Lab / centre floating window",
                              "Color skins",
                              "Set fallback BPM"};
         menu(this, items, [this](int n) {
@@ -448,14 +433,12 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
                 tail = !tail;
             else if (n == 28)
                 channels = 3 - channels;
-            else if (n == 34) {
+            else if (n == 32) {
                 fallbackMenu();
                 return;
-            } else if (n == 33) {
+            } else if (n == 31) {
                 picker.open();
                 return;
-            } else if (n == 31 || n == 32) {
-                showLab(n == 31, n == 32);
             } else if (n == 30) {
                 controllerMenu();
             } else if (n == 29 && p.model.sample) {
@@ -541,8 +524,10 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
             wave.edit = !wave.edit;
             buttons[i]->setToggleState(wave.edit, dontSendNotification);
         }
-        if (i == 10)
-            showLab(bool(p.params.state.getProperty("labDocked", false)));
+        if (i == 10) {
+            desk.setVisible(true);
+            desk.sync();
+        }
         if (i == 11)
             exportAudio();
         if (i == 12)
@@ -551,7 +536,6 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
             settings();
         if (i == 21) {
             p.send({-1, 0});
-            p.playing = false;
         }
         if (i == 22)
             p.clear();
@@ -583,11 +567,8 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
     static constexpr int starts[] = {0, 5, 10, 15, 19, 24, 28, 33};
     void resized() override {
         desk.setBounds(getLocalBounds());
-        deskButton.setBounds(360,24,121,32);
         appearance.setBounds(203, 24, 151, 32);
         picker.setBounds(getLocalBounds());
-        if (p.workspace && p.workspace->host.getComponent() == this)
-            p.workspace->fitEditor();
         if (version >= 0) {
             p.params.state.setProperty("width", getWidth(), nullptr);
             p.params.state.setProperty("height", getHeight(), nullptr);
@@ -699,7 +680,7 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
             g.drawRoundedRectangle(33.f, float(y), 25.f, 11.f, 2.f, 2.f);
         }
         label(g, {63, 16, 134, 48}, "DS BOY", paper, 32);
-        label(g, {486, 20, getWidth() - 831, 40}, p.loadingMessage(), p.theme.current().secondary, 15);
+        label(g, {375, 20, getWidth() - 720, 40}, p.loadingMessage(), p.theme.current().secondary, 15);
         label(g, {getWidth() - 340, 20, 180, 40},
               String(p.hasHostTempo ? "DAW BPM   " : "FALLBACK   ") + String(p.tempo.load(), 1), paper, 17);
         for (int c = 0; c < 2; c++) {

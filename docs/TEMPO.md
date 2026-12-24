@@ -15,13 +15,13 @@ Automatic analysis runs on import. **FIND BPM** recalculates from cached attacks
 3. If the pulse is ambiguous, click **TAP** on consecutive beats. The first tap starts a sequence. The following taps update SAMPLE BPM. DS BOY averages up to eight intervals after excluding large deviations from their median. Pause for over 2.4 seconds to start fresh.
 4. Set the **First beat** to the detected beat, selected slice, range start or file start. The detected time is measured from the beginning of the file, including when analyzing a range. Adjust it in 10 ms steps. The first matched beat is not necessarily the beginning of a bar.
 5. Choose 3/4 or 4/4. A possible meter is shown only when a recurring accent supports it. The information strip estimates bars between the first beat and the file end. If you know that distance is exactly eight bars, enter 8 in BARS and use **Fit 8 bars from first beat to end**. This changes the working BPM. Trim trailing silence before importing if it should be excluded.
-6. Check the grid against the waveform and Note Lab. Existing markers and notes stay in place. Use AUTO CHOP to regenerate slices or QUANTIZE in Note Lab to move note starts to the grid. Save the DAW project to retain working tempo, alignment and meter.
+6. Check the grid against the waveform. Use AUTO CHOP to regenerate slices. Save the DAW project to retain working tempo, alignment and meter.
 
 ## Playback
 
-With SYNC off, rhythmic gates, rolls, tape stop, filter sweep and beat-based delay use SAMPLE BPM. With SYNC on, these follow the host or fallback and the sampler and Note Lab scale playback by host BPM divided by sample BPM. At 100 BPM against a 140 BPM host this ratio is 1.4. Enable [CLEAN](PLAYBACK.md) to preserve pitch when changing speed.
+With SYNC off, rhythmic gates, rolls, tape stop, filter sweep and beat-based delay use SAMPLE BPM. With SYNC on, these follow the host or fallback and the sampler scales playback by host BPM divided by sample BPM. At 100 BPM against a 140 BPM host this ratio is 1.4. Enable [CLEAN](PLAYBACK.md) to preserve pitch when changing speed.
 
-TRIPLET adjusts rhythmic divisions, including Note Lab quantization. Delay Beats uses quarter-note units and overrides its free time when positive. LOOP repeats the trimmed audio range. Choose a beat-aligned slice for a musical loop. SYNC does not trim an arbitrary selection to exact bars.
+TRIPLET adjusts rhythmic divisions. Delay Beats uses quarter-note units and overrides its free time when positive. LOOP repeats the trimmed audio range. Choose a beat-aligned slice for a musical loop. SYNC does not trim an arbitrary selection to exact bars.
 
 ## Detection limits
 

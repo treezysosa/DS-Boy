@@ -1,16 +1,16 @@
 # DS BOY
 
-A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.2.0 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
+A Windows x64 sampler and wave editor for FL Studio. Version 0.2.1 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
 
-[Download DS BOY 0.2.0 for Windows x64](https://github.com/treezysosa/DS-Boy/actions/runs/51491695752/artifacts/17730390722) · [Wave editor and Mixer recording guide](docs/WAVE_EDITOR.md) · [Windows tests](https://github.com/treezysosa/DS-Boy/actions/runs/51491695752)
+[Wave editor](docs/WAVE_EDITOR.md) · [Windows builds](https://github.com/treezysosa/DS-Boy/actions/workflows/windows.yml)
 
-[Ten color skins](docs/SKINS.md) · [Window guide](docs/WINDOWS.md) · [Note Lab](docs/NOTE_LAB.md) · [WAV export](docs/EXPORT.md) · [MIDI and presets](docs/PROJECTS.md) · [Playback and variations](docs/PLAYBACK.md) · [Sound design](docs/SOUND_DESIGN.md) · [Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
+[Ten color skins](docs/SKINS.md) · [WAV export](docs/EXPORT.md) · [MIDI and presets](docs/PROJECTS.md) · [Playback and variations](docs/PLAYBACK.md) · [Sound design](docs/SOUND_DESIGN.md) · [Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
 
 ![Wave editor](docs/WaveEditor.png)
 
 ![Sampler with a generated pulse sequence](docs/Sampler.png)
 
-Click the skin name next to DS BOY to preview ten color palettes across both windows. Enable **Random Color on Startup** for a different palette when a new instance opens. [View all skins](docs/Skins.png).
+Click the skin name next to DS BOY to preview ten color palettes in the sampler and waveform editor. Enable **Random Color on Startup** for a different palette when a new instance opens. [View all skins](docs/Skins.png).
 
 ## Download and install
 
@@ -20,7 +20,7 @@ Open [Windows Actions](https://github.com/treezysosa/DS-Boy/actions/workflows/wi
 
 * Version 0.1.1 links the Visual C++ runtime into both binaries.
 * Run **DS-Boy-Setup.exe** to install the standalone application and the VST3 bundle. The installer is unsigned. Check the source and provenance before running binaries.
-* To install manually, copy the complete **DS BOY.vst3** and **DS BOY FX.vst3** folders into `C:\Program Files\Common Files\VST3`. Keep the Contents folder intact.
+* To install manually, copy the complete **DS BOY.vst3** folder into `C:\Program Files\Common Files\VST3`. Keep the Contents folder intact.
 * In FL Studio, choose **Options → Manage plugins → Find installed plugins**. Add DS BOY to the Channel Rack as an instrument. Start with low monitor gain.
 * The standalone app uses JUCE's audio and MIDI device settings. The Windows target is x64 on Intel or AMD, Windows 10 or 11.
 
@@ -52,14 +52,6 @@ Choose **SAMPLER** in the top-right of the wave editor to access the original co
 Hold the key for a momentary effect or enable LATCH and tap again to release. STOP clears held effects and voices. Shorter rhythmic subdivisions take priority. Attack applies to the early part of a note and release is captured at note-off. CC1 controls filter cutoff by default. Use Settings → MIDI Learn / mappings to assign any of the 34 panel controls.
 
 Double-click knobs to reset. Filter Type values LP, HP and BP select low-pass, high-pass and band-pass. Crusher Amount controls quantization, Hold controls downsampling and CrushMix blends the result. Delay Beats overrides Time when positive. Set Echo above zero to send to the delay. Delay Mix at 0.50 preserves both direct and echo levels. Each channel holds a red warning for one second at full scale. There is no mastering limiter.
-
-## Note Lab
-
-![Docked Note Lab with eight A4 events](docs/Docked.png)
-
-Open **NOTE LAB** as a floating window or choose **DOCK** to use it inside the sampler. Use **FLOAT** to detach it again. Settings includes docking and centering commands for window recovery. Click the sonogram to place a note or choose a confidence threshold and press QUICK GRAB for a monophonic estimate. Shift-click to select a phrase, drag it to transpose or move it and use PLAY and LOOP to audition it.
-
-CREATE builds chords, a progression, a melody or a bassline from a seed note. MIDI exports the edited roll, a selection starting at beat one or the detector results. See the [Note Lab guide](docs/NOTE_LAB.md) for editing gestures, timing and limitations.
 
 ## Export
 

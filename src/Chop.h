@@ -14,7 +14,6 @@ struct ChopOptions {
 };
 constexpr int sliceLimit = 8192;
 struct Project {
-    double phraseStart = 0, phraseEnd = 0;
     std::shared_ptr<Sample> sample;
     File collected;
     File sourceFile() const { return collected == File() ? sample->file : collected; }

@@ -32,7 +32,6 @@ int checkSamples(File fixtures) {
     Processor p;
     p.prepareToPlay(48000, 512);
     Editor editor(p);
-    Lab lab(p);
     auto tone = fixtures.getChildFile("tone.wav");
     TemporaryFile stereo(".wav"), missing(".flac"), bad(".wav"), collected(".tmp");
     VERIFY(createStereoFixture(stereo.getFile()));
@@ -48,12 +47,11 @@ int checkSamples(File fixtures) {
         VERIFY(editor.isInterestedInFileDrag({f.getFullPathName()}));
         editor.filesDropped({f.getFullPathName()}, 0, 0);
         VERIFY(finishLoad(p));
-        lab.timerCallback();
         editor.timerCallback();
         VERIFY(p.model.sample && p.model.sample->file == f);
         VERIFY(p.model.sample->data.getNumChannels() == 1);
-        VERIFY(lab.last == p.model.sample.get() && editor.last == lab.last);
-        VERIFY(!p.model.sample->peaks.empty() && p.model.sample->spectrum.isValid());
+        VERIFY(editor.last == p.model.sample.get());
+        VERIFY(!p.model.sample->peaks.empty());
     }
     auto prior = p.model.sample;
     for (auto f : {missing.getFile(), bad.getFile()}) {
@@ -78,10 +76,9 @@ int checkSamples(File fixtures) {
     VERIFY(finishLoad(p));
     auto sample = p.model.sample;
     VERIFY(sample && sample->size() == 64 * 48000 && sample->analysisChannel == 1);
-    VERIFY(sample->peaks.size() == 6400 && !sample->notes.empty() && sample->notes.front().key == 69);
+    VERIFY(sample->peaks.size() == 6400);
     editor.timerCallback();
-    lab.timerCallback();
-    VERIFY(editor.last == lab.last && lab.last == sample.get());
+    VERIFY(editor.last == sample.get());
     AudioBuffer<float> output(2, 512);
     MidiBuffer midi;
     editor.listen.onClick();
@@ -114,8 +111,7 @@ int checkSamples(File fixtures) {
     p.clear();
     VERIFY(finishLoad(p) && !p.model.sample);
     editor.timerCallback();
-    lab.timerCallback();
-    VERIFY(!editor.last && !lab.last && p.model.notes.empty());
+    VERIFY(!editor.last && p.model.notes.empty());
     VERIFY(copy.deleteFile() && collected.getFile().deleteFile());
     std::cout << "Sample lifecycle passed: five imports, 64-second stereo, preview, failure, cancellation, "
                  "replacement, reanalysis, collection and relink"

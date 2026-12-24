@@ -15,17 +15,16 @@ The code currently uses one production translation unit. The headers below are o
 | Parameter layout, user presets and project serialization | Controls.h, Presets.h, State.h |
 | Offline WAV renderer and MIDI writer | Export.h |
 | Main editor, waveform and shared controls | Editor.h, Wave.h, Theme.h |
-| Piano roll and secondary window | Lab.h, LabWindow.h |
 
 The Windows installer is defined in setup.iss. The CI workflow installs into the temporary runner and copies the installed bundle and executable to the artifact.
 
 ## Thread boundaries
 
-* Each processor owns its parameters, model, queue, engine and worker pool. The sampler and Note Lab share the processor. The processor retains one LabWorkspace. The host manages the sampler editor.
+* Each processor owns its parameters, model, queue, engine and worker pool. The host manages the sampler editor.
 * Worker jobs decode into private storage in chunks. A generation number invalidates earlier loads. Each job has a separate progress counter. Completion passes through a protected mailbox to the message-thread timer. Replacement, progress and error handling do not require disk operations in processBlock.
 * Collection and tempo rescoring use the same per-request generation guard as decoding. The collector copies to a temporary file before switching the saved path. A separate cancellation flag belongs to the offline WAV renderer.
 * The message thread publishes a sorted immutable project. The single audio reader pins and rechecks the published pointer. The publisher retains the pinned snapshot and reclaims old snapshots away from the callback. This protocol assumes one processBlock call at a time per instance.
-* Mouse events use a fixed single-producer FIFO. Host events use offsets in the MIDI block. The callback reads atomic parameter values, runs preallocated voices and updates atomic meter and playback fields. Delay memory is prepared before playback. Voice stealing and Note Lab polyphony are bounded. The FIFO currently drops events on overflow. Dedicated stress and allocation tracing are outstanding.
+* Mouse events use a fixed single-producer FIFO. Host events use offsets in the MIDI block. The callback reads atomic parameter values, runs preallocated voices and updates atomic meter and playback fields. Delay memory is prepared before playback. Voice stealing is bounded. The FIFO currently drops events on overflow. Dedicated stress and allocation tracing are outstanding.
 * Project restoration stages the host state, then loads the referenced audio asynchronously. Wait for analysis before rendering immediately after reopening. Offline WAV export snapshots project data and runs a separate engine on a worker.
 * At shutdown the processor stops its timer and waits for its worker pool. The callback does not join worker threads.
 
@@ -51,20 +50,8 @@ WaveExport snapshots an immutable source reference plus copied project and contr
 
 The worker owns temporary files until the WAV writer flushes and closes. Batch staging uses a unique sibling directory and a final directory move. Individual files and batch directories have distinct success states. The UI owns the destination path and initiates Windows file drag. The audio callback performs no file I/O.
 
-## Phase 11 Note Lab
-
-Analysis.h computes the FFT, captures peak energy across each musical bin range and passes gated frames to Pitch.h on the sample job. The pitch detector uses averaged decimation, a cumulative mean normalized difference function, parabolic period refinement and a spectral harmonic consistency check. Twenty-millisecond observations merge into editable note candidates. The original candidates belong to the shared sample. Project notes remain separately editable.
-
-Patterns.h generates bounded phrases relative to a tonic. LabTools.h holds selection editing and MIDI export choices. An audition snapshot carries the selected events and time bounds without replacing the saved roll. The audio thread advances its score cursor in sample time and its 32 fixed oscillator ages in output seconds. This keeps the note frequency stable when SYNC changes the playback rate.
-
-## Phase 12 window ownership
-
-LabWorkspace is a processor-owned component created on demand. It owns one Lab editor. The DocumentWindow borrows the workspace via setContentNonOwned, and the embedded mode parents it to a weakly tracked sampler editor. Detachment removes the old parent before installing a new one. Host editor destruction leaves the floating window alive and disables docking until a new editor attaches. Hiding the workspace stops its redraw timers. Processor teardown releases the native peer and its listeners before destroying the underlying state.
-
-LabPlacement uses JUCE logical display work areas, including negative monitor coordinates. The sampler stores width and height only. Note Lab stores its own floating rectangle and docking preference. The host retains control of the top-level VST3 editor position. The audio callback has no window responsibilities.
-
 ## Phase 13 appearance
 
-Palette.h defines the ten shared color sets. Each processor creates a ThemeManager once. The active index belongs to the instance. A small XML preference file supplies defaults to future instances. SkinPicker.h stages a preview and can revert it without touching the project tree. The sampler, waveform, both Lab containers and JUCE look-and-feel read the same manager. Change notifications invalidate the views on the message thread. The Lab display maps cached FFT brightness through a 256-entry color table when gain or palette changes. The original spectrum and source samples remain unchanged.
+Palette.h defines the ten shared color sets. Each processor creates a ThemeManager once. The active index belongs to the instance. A small XML preference file supplies defaults to future instances. SkinPicker.h stages a preview and can revert it without touching the project tree. The sampler, waveform and JUCE look-and-feel read the same manager. Change notifications invalidate the views on the message thread.
 
 The audio callback never reads the theme, performs preference I/O or chooses random colors. Color previews do not publish a project snapshot or reset DSP voices.

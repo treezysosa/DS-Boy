@@ -8,8 +8,8 @@ Select Complete studio or Custom. The VST3 bundle goes into `C:\Program Files\Co
 
 1. Open Options → Manage plugins → Find installed plugins. Enable verification and rescan previously failed plugins if needed. Check that DS BOY appears as a VST3 instrument.
 2. Add one instance to the Channel Rack. Lower monitoring volume, load a short WAV and use Preview. Choose Auto Chop, turn FULL off and send note 60. Hold 61 during playback for reverse. Release it and check the effect resets.
-3. Enable SYNC with a confirmed sample BPM and change the project tempo. Test Note Lab floating and docked. Export a WAV and a MIDI file and drag the saved files into the Playlist and Piano roll respectively.
-4. Add a second instance with another sample. Save, close and reopen the project. Check both samples, slices, automation and Note Lab edits before using the build in a session.
+3. Enable SYNC with a confirmed sample BPM and change the project tempo. Export a WAV and drag it into the Playlist.
+4. Add a second instance with another sample. Save, close and reopen the project. Check both samples, slices and automation before using the build in a session.
 
 ## Standalone
 

@@ -1,6 +1,6 @@
 # DS BOY color skins
 
-Click the skin name beside **DS BOY** or use **Settings → Color skins**. Select any tile to preview the sampler and the open Note Lab together. The layout, key mapping and signal path stay the same.
+Click the skin name beside **DS BOY** or use **Settings → Color skins**. Select any tile to preview the sampler. The layout, key mapping and signal path stay the same.
 
 ![Skin picker with Pink Panther preview](SkinPicker.png)
 
@@ -10,7 +10,7 @@ Click the skin name beside **DS BOY** or use **Settings → Color skins**. Selec
 
 ## Random Color on Startup
 
-Enable **RANDOM COLOR ON STARTUP** and click SAVE. Each newly created instrument chooses one skin. The current instrument keeps its color. Reopening the editor, docking or floating Note Lab, and loading presets do not draw a new color. Turn the setting off to return to your manual choice, then click SAVE.
+Enable **RANDOM COLOR ON STARTUP** and click SAVE. Each newly created instrument chooses one skin. The current instrument keeps its color. Reopening the editor and loading presets do not draw a new color. Turn the setting off to return to your manual choice, then click SAVE.
 
 The last color is excluded from the next draw when the preference file is available. Simultaneous starts in separate processes can still pick the same color. The sampler's **RANDOM** button controls audio variations independently.
 
@@ -31,7 +31,7 @@ The last color is excluded from the next draw when the preference file is availa
 | ICE WHITE | Icy white, silver and pale blue |
 | RGB CHAOS | Green, red and blue |
 
-The dark chassis, typography and spacing remain fixed. Meter clipping stays red. Uncertain notes, transient ticks and BPM range selection stay orange. The Windows package includes a Skins folder with the sampler and Note Lab screenshots at full resolution for each palette.
+The dark chassis, typography and spacing remain fixed. Meter clipping stays red. Transient ticks and BPM range selection stay orange. The Windows package includes a Skins folder with the sampler screenshots at full resolution for each palette.
 
 ## Preferences
 

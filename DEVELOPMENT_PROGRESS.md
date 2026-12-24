@@ -214,3 +214,7 @@ The user confirmed 0.1.1 opens in FL Studio. Reduce the default from 1260 × 850
 The 0.1.2 instrument has no input bus. Keep its identity, add a separate stereo Mixer effect and use one editor for both. Add waveform selection, asynchronous edits, range transport, undo, and input capture. Check pass-through, triggered recording, editing, restoration and both installed modules on Windows.
 
 [0.2.0 build b7c0fbf](https://github.com/treezysosa/DS-Boy/actions/runs/51491695752) passed CTest, installation checks and pluginval level 5 for both modules. [Editor](docs/WaveEditor.png) and [FX recorder](docs/Recorder.png) reviewed. Verify FL Studio routing, host transport and keyboard focus on Windows next. This implementation covers common editing and capture workflows. See the guide for differences from Edison.
+
+## 0.2.1 / Sampler-only release
+
+Remove the secondary workspace, pitch analysis, note audition and export, and the separate Mixer recorder. Retain legacy note state for project compatibility, keep the instrument ID and replace the sampler shortcut with WAVE. Test upgrade cleanup with a simulated previous FX bundle and preserve user content.

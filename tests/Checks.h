@@ -17,8 +17,6 @@
 #include "SoundDesign.h"
 #include "Playback.h"
 #include "WaveExport.h"
-#include "NoteLab.h"
-#include "Workspaces.h"
 #include "Skins.h"
 #include "Realtime.h"
 int testInstrument() {
@@ -38,8 +36,6 @@ int testInstrument() {
     VERIFY(checkPlayback() == 0);
     VERIFY(checkVariations() == 0);
     VERIFY(checkWaveExport(fm) == 0);
-    VERIFY(checkLab() == 0);
-    VERIFY(checkWorkspaces(directory) == 0);
     for (String ext : {"wav", "aiff", "flac", "ogg", "mp3"}) {
         std::unique_ptr<AudioFormatReader> r(fm.createReaderFor(directory.getChildFile("tone." + ext)));
         VERIFY(r && r->lengthInSamples >= 8192);
@@ -79,8 +75,6 @@ int testInstrument() {
     std::atomic<int> percent{};
     VERIFY(s->analyse(&job, 0, 0, percent));
     VERIFY(std::abs(s->bpm - 120) < 1);
-    VERIFY(!s->notes.empty() && s->notes.front().key == 69);
-    project.notes = s->notes;
     ChopOptions equal;
     equal.bars = 2;
     equal.minimum = .01;
@@ -95,8 +89,8 @@ int testInstrument() {
     proc.estimate = s->detected;
     proc.status = proc.tempoMessage();
     s->file = directory.getChildFile("Pulse.wav");
-    panel.deskButton.onClick();
-    panel.desk.view.setRegion(25500,76500);
+    panel.action(10);
+    panel.desk.view.setRegion(25500, 76500);
     VERIFY(capture(*editor, "WaveEditor"));
     panel.desk.run(7);
     VERIFY(checkInterface(panel, proc) == 0);
@@ -124,14 +118,8 @@ int testInstrument() {
     VERIFY(preview.getMagnitude(0, preview.getNumSamples()) == 0);
     editor->setSize(1260, 850);
     VERIFY(capture(*editor, "Sampler"));
-    Lab lab(proc);
-    VERIFY(capture(lab, "NoteLab"));
-    VERIFY(checkSkins(proc, panel, lab) == 0);
+    VERIFY(checkSkins(proc, panel) == 0);
     proc.prepareToPlay(48000, 512);
-    auto &hostEditor = panel;
-    hostEditor.showLab(true);
-    VERIFY(capture(*proc.workspace, "Docked"));
-    proc.workspace->close();
     int white = 0, black = 0;
     for (int k = 60; k < 96; k++) {
         if (mapping(k) > 0) {
@@ -164,7 +152,7 @@ int testInstrument() {
             e.event(project, {k, 0});
             VERIFY(e.fx == 0);
         }
-    TemporaryFile wav(".wav"), mid(".mid");
+    TemporaryFile wav(".wav");
     VERIFY(renderWave(proc, project, settings, wav.getFile(), -2, 48000, 24, false, false, 120, 0));
     std::unique_ptr<AudioFormatReader> result(fm.createReaderFor(wav.getFile()));
     VERIFY(result && result->lengthInSamples == 192000 && result->bitsPerSample == 24);
@@ -174,10 +162,6 @@ int testInstrument() {
                       project.tempo * 1.5, 0));
     result.reset(fm.createReaderFor(cleanWav.getFile()));
     VERIFY(result && result->lengthInSamples == 128000);
-    VERIFY(writeMidi(project, mid.getFile()));
-    MidiFile midi;
-    FileInputStream input(mid.getFile());
-    VERIFY(midi.readFrom(input) && midi.getNumTracks() == 1);
     std::cout << "DS BOY checks passed" << std::endl;
     return 0;
 }

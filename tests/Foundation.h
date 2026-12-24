@@ -9,7 +9,7 @@ int testFoundation(const File &fixtures) {
     const auto tone = fixtures.getChildFile("tone.wav");
     VERIFY(!loadSample(tone, job, 0, 0, progress, generation, 0));
     auto sample = loadSample(tone, job, 0, 0, progress, generation, 1);
-    VERIFY(sample && sample->spectrum.isValid() && sample->bpm == 0);
+    VERIFY(sample && !sample->peaks.empty() && sample->bpm == 0);
     Processor instrument, other;
     AudioBuffer<float> probe(2, 64), mono(1, 64);
     MidiBuffer events;

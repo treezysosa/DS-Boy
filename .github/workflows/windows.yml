@@ -10,20 +10,25 @@ jobs:
       - run: cmake --preset windows-x64
       - run: cmake --build --preset release
       - run: ctest --preset release --verbose
+      - run: Copy-Item WaveEditor.png,Sampler.png,Compact.png,Large.png,Skins.png,SkinPicker.png docs -Force
       - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup.iss'
       - name: Verify installation on the temporary Windows runner
         run: |
+          $old = "$env:CommonProgramFiles\VST3\DS BOY FX.vst3\Contents"
+          New-Item -ItemType Directory -Force "$old\x86_64-win","$old\Resources"
+          Set-Content "$old\x86_64-win\DS BOY FX.vst3" "legacy"
+          Set-Content "$old\Resources\moduleinfo.json" "{}"
           $setup = Start-Process -FilePath .\Output\DS-Boy-Setup.exe -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
           if ($setup.ExitCode -ne 0) {throw "Installer failed with code $($setup.ExitCode)"}
+          if (Test-Path "$env:CommonProgramFiles\VST3\DS BOY FX.vst3") {throw "Legacy bundle remains"}
           $plugin = "$env:CommonProgramFiles\VST3\DS BOY.vst3"
           $app = "$env:ProgramFiles\DS BOY\DS BOY.exe"
           if (!(Test-Path "$plugin\Contents\x86_64-win\DS BOY.vst3") -or !(Test-Path $app)) {throw 'Missing installed files'}
           Copy-Item $plugin Output -Recurse
-          Copy-Item "$env:CommonProgramFiles\VST3\DS BOY FX.vst3" Output -Recurse
-          Copy-Item WaveEditor.png,Recorder.png Output
+          Copy-Item WaveEditor.png Output
           Copy-Item Skins Output -Recurse
           Copy-Item Skins.png,SkinPicker.png Output
-          Copy-Item $app,Sampler.png,Compact.png,Large.png,NoteLab.png,Docked.png,README.md,VALIDATION.md Output
+          Copy-Item $app,Sampler.png,Compact.png,Large.png,README.md,VALIDATION.md Output
           Copy-Item docs, "$env:ProgramFiles\DS BOY\Notices" Output -Recurse
           if (!(Test-Path "$env:ProgramFiles\DS BOY\docs\INTERFACE.md")) {throw 'Missing manual'}
       - name: Validate installed instrument
@@ -33,8 +38,6 @@ jobs:
           Expand-Archive validator.zip validator
           & .\validator\pluginval.exe --strictness-level 5 --validate "$env:CommonProgramFiles\VST3\DS BOY.vst3" | Tee-Object Output/pluginval.txt
           if ($LASTEXITCODE -ne 0) {throw 'VST3 validation failed'}
-          & .\validator\pluginval.exe --strictness-level 5 --validate "$env:CommonProgramFiles\VST3\DS BOY FX.vst3" | Tee-Object Output/pluginval-fx.txt
-          if ($LASTEXITCODE -ne 0) {throw "FX validation failed"}
       - name: Verify uninstall and component selection
         run: |
           $root = "$env:ProgramFiles\DS BOY"
