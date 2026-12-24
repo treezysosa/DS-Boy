@@ -50,6 +50,7 @@ int testInstrument() {
     Processor proc(appearance.getFile());
     proc.prepareToPlay(48000, 512);
     auto editor = std::unique_ptr<AudioProcessorEditor>(proc.createEditor());
+    editor->setVisible(true); // JUCE excludes invisible roots from getComponentAt.
     VERIFY(editor->getWidth() == 945 && editor->getHeight() == 638);
     auto &panel = static_cast<SamplerFrame &>(*editor).panel;
     for (auto size : {Point<int>(756, 510), Point<int>(945, 638), Point<int>(1260, 850)}) {
