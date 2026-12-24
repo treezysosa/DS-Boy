@@ -42,18 +42,23 @@ struct WaveDesk final : Component, Surface {
     explicit WaveDesk(Processor &proc) : Surface(proc), view(proc) {
         setWantsKeyboardFocus(true);
         setOpaque(true);
-        StringArray names{"LOOP",      "PLAY",    "STOP",    "OPEN",       "SAVE AS",  "UNDO",
-                          "REDO",      "SAMPLER", "CUT",     "COPY",       "PASTE",    "DELETE",
-                          "CROP",      "SILENCE", "REVERSE", "NORMALIZE",  "FADE IN",  "FADE OUT",
-                          "DC OFFSET", "+3 dB",   "-3 dB",   "SELECT ALL", "MARK",     "CHOP",
-                          "FIT",       "ZOOM -",  "ZOOM +",  "FIND BPM",   "NOTE LAB", "EXPORT",
-                          "CANCEL"};
+        StringArray names{"LOOP",     "PLAY",   "STOP",    "OPEN",     "SAVE AS", "UNDO",   "REDO",
+                          "SAMPLER",  "CUT",    "COPY",    "PASTE",    "DELETE",  "CROP",   "SILENCE",
+                          "REVERSE",  "NORM",   "FADE IN", "FADE OUT", "DC FIX",  "+3 dB",  "-3 dB",
+                          "ALL",      "MARK",   "CHOP",    "FIT",      "ZOOM -",  "ZOOM +", "FIND BPM",
+                          "NOTE LAB", "EXPORT", "CANCEL"};
         if (p.mixer)
             names.addArray(StringArray{"REC", "ON INPUT", "30 s", "APPEND"});
         for (auto name : names) {
             int i = tools.size();
             auto *button = tools.add(new TextButton(name));
             addAndMakeVisible(button);
+            if (i == 15)
+                button->setTooltip("Normalize peak to 99%");
+            if (i == 18)
+                button->setTooltip("Remove DC offset");
+            if (i == 21)
+                button->setTooltip("Select all audio");
             if (i < 3 || i == 31) {
                 button->getProperties().set("transport", i + 1);
                 button->setTooltip(name);
@@ -123,6 +128,10 @@ struct WaveDesk final : Component, Surface {
             choose(
                 this, "Save selection as WAV", "*.wav", true,
                 [this, s, a, b](File f) {
+                    if (!f.hasFileExtension("wav") && f.withFileExtension("wav").existsAsFile()) {
+                        p.status = "WAV already exists / choose a new filename";
+                        return;
+                    }
                     if (p.model.sample == s)
                         p.editAudio(Processor::saveRange, a, b, {}, f.withFileExtension("wav"));
                 },
@@ -255,7 +264,7 @@ struct WaveDesk final : Component, Surface {
         label(g, {w / 2, 8, w / 2 - 175, 40},
               p.mixer ? "DS BOY FX    /    RECORDER" : "DS BOY    /    WAVE EDITOR", paper, 21);
         if (!p.mixer)
-            label(g, {269, 17, w / 2 - 275, 54}, "DS BOY   •   INSTRUMENT", paper, 18);
+            label(g, {269, 17, w / 2 - 275, 54}, "CHANNEL RACK   /   INSTRUMENT", paper, 18);
         label(g, {386, 90, w / 2 - 388, 55},
               p.armed
                   ? "REC   " + String(p.recording.frames.load() / jmax(1., p.deviceRate.load()), 2) + " s"
@@ -265,7 +274,8 @@ struct WaveDesk final : Component, Surface {
         label(g, {14, 158, w / 2, 38},
               s ? s->file.getFileName() + "     /     " + String(int(s->rate)) + " Hz     /     " +
                       (s->data.getNumChannels() == 2 ? "STEREO" : "MONO")
-                : "NO SAMPLE",
+              : p.recording.audio ? "STEREO INPUT"
+                                  : "NO SAMPLE",
               paper, 16);
         label(
             g, {w / 2, 158, w / 2 - 14, 38},

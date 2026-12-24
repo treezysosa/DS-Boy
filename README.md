@@ -18,7 +18,7 @@ Open [Windows Actions](https://github.com/treezysosa/DS-Boy/actions/workflows/wi
 
 * Version 0.1.1 links the Visual C++ runtime into both binaries.
 * Run **DS-Boy-Setup.exe** to install the standalone application and the VST3 bundle. The installer is unsigned. Check the source and provenance before running binaries.
-* To install manually, copy the entire **DS BOY.vst3** folder into `C:\Program Files\Common Files\VST3`. Keep the Contents folder intact.
+* To install manually, copy the complete **DS BOY.vst3** and **DS BOY FX.vst3** folders into `C:\Program Files\Common Files\VST3`. Keep the Contents folder intact.
 * In FL Studio, choose **Options → Manage plugins → Find installed plugins**. Add DS BOY to the Channel Rack as an instrument. Start with low monitor gain.
 * The standalone app uses JUCE's audio and MIDI device settings. The Windows target is x64 on Intel or AMD, Windows 10 or 11.
 

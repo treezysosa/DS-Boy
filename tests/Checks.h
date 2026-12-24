@@ -92,13 +92,13 @@ int testInstrument() {
         FileOutputStream out(File::getCurrentWorkingDirectory().getChildFile(name + ".png"));
         return PNGImageFormat().writeImageToStream(c.createComponentSnapshot(c.getLocalBounds()), out);
     };
+    proc.estimate = s->detected;
+    proc.status = proc.tempoMessage();
+    s->file = directory.getChildFile("Pulse.wav");
     panel.deskButton.onClick();
     panel.desk.view.setRegion(25500,76500);
     VERIFY(capture(*editor, "WaveEditor"));
     panel.desk.run(7);
-    proc.estimate = s->detected;
-    proc.status = proc.tempoMessage();
-    s->file = directory.getChildFile("Pulse.wav");
     VERIFY(checkInterface(panel, proc) == 0);
     editor->resized();
     // Exercise a live slice and a held effect before taking the smaller snapshot.

@@ -39,6 +39,22 @@ int checkDesk(File directory) {
     VERIFY(fx.model.sample == original);
     fx.historyStep(false);
     VERIFY(fx.model.sample == edited);
+    TemporaryFile save(".wav");
+    fx.editAudio(Processor::saveRange, 5, 205, {}, save.getFile());
+    VERIFY(finishLoad(fx));
+    AudioFormatManager fm;
+    fm.registerBasicFormats();
+    std::unique_ptr<AudioFormatReader> reader(fm.createReaderFor(save.getFile()));
+    VERIFY(reader && reader->lengthInSamples == 200 && reader->bitsPerSample == 32);
+    fx.editAudio(Processor::cut, 10, 110, {});
+    VERIFY(finishLoad(fx) && fx.model.sample->size() == edited->size() - 100);
+    auto shortened = fx.model.sample;
+    fx.editAudio(Processor::paste, 10, 10, {edited, 10, 110});
+    VERIFY(finishLoad(fx) && fx.model.sample->size() == edited->size());
+    for (int j = 0; j < edited->size(); ++j)
+        VERIFY(std::abs(edited->at(0, j) - fx.model.sample->at(0, j)) < .0001f);
+    fx.model.sample->file.deleteFile();
+    shortened->file.deleteFile();
     edited->file.deleteFile();
     return 0;
 }
