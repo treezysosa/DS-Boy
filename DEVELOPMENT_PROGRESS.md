@@ -208,3 +208,7 @@ A user reported an error adding the instrument. The exact cause remains unknown.
 The user confirmed 0.1.1 opens in FL Studio. Reduce the default from 1260 × 850 to 945 × 638 and the minimum to 756 × 510. Keep host DPI handling separate, scale the original panel and test button hit positions at three sizes. Keep floating Note Lab independent.
 
 [Build 64a363d](https://github.com/treezysosa/DS-Boy/actions/runs/51487986129) passed Windows CTest, pluginval and installer checks after making the test editor visible and correcting half-pixel rounding. Verified the 945 × 638 capture and archive checksum. Check the new size and resize handle in FL Studio on the user's display.
+
+## 0.2 / Wave editing and recording
+
+The 0.1.2 instrument has no input bus. Keep its identity, add a separate stereo Mixer effect and use one editor for both. Add waveform selection, asynchronous edits, range transport, undo, and input capture. Check pass-through, triggered recording, editing, restoration and both installed modules on Windows.

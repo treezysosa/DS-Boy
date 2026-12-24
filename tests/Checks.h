@@ -9,6 +9,7 @@
 #include "Foundation.h"
 #include "Interface.h"
 #include "Samples.h"
+#include "Desk.h"
 #include "Projects.h"
 #include "Chopping.h"
 #include "Tempo.h"
@@ -26,6 +27,7 @@ int testInstrument() {
     fm.registerBasicFormats();
     auto directory = File::getCurrentWorkingDirectory().getChildFile("tests");
     VERIFY(testFoundation(directory) == 0);
+    VERIFY(checkDesk(directory) == 0);
     VERIFY(checkSamples(directory) == 0);
     VERIFY(checkProjects(directory) == 0);
     VERIFY(checkChopping() == 0);
@@ -53,6 +55,8 @@ int testInstrument() {
     editor->setVisible(true); // JUCE excludes invisible roots from getComponentAt.
     VERIFY(editor->getWidth() == 945 && editor->getHeight() == 638);
     auto &panel = static_cast<SamplerFrame &>(*editor).panel;
+    VERIFY(panel.desk.isVisible());
+    panel.desk.run(7);
     for (auto size : {Point<int>(756, 510), Point<int>(945, 638), Point<int>(1260, 850)}) {
         editor->setSize(size.x, size.y);
         VERIFY(panel.getWidth() == 1260 && panel.getHeight() == 850);
@@ -88,6 +92,10 @@ int testInstrument() {
         FileOutputStream out(File::getCurrentWorkingDirectory().getChildFile(name + ".png"));
         return PNGImageFormat().writeImageToStream(c.createComponentSnapshot(c.getLocalBounds()), out);
     };
+    panel.deskButton.onClick();
+    panel.desk.view.setRegion(25500,76500);
+    VERIFY(capture(*editor, "WaveEditor"));
+    panel.desk.run(7);
     proc.estimate = s->detected;
     proc.status = proc.tempoMessage();
     s->file = directory.getChildFile("Pulse.wav");

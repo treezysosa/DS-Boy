@@ -1,5 +1,8 @@
+#include "WaveDesk.h"
 struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
     Skin skin{p.theme, *this};
+    WaveDesk desk{p};
+    TextButton deskButton{"WAVE EDITOR"};
     SkinButton appearance{p.theme};
     SkinPicker picker{p.theme};
     int version = -1;
@@ -198,6 +201,9 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
     Editor(Processor &proc) : Surface(proc), wave(proc) {
         setLookAndFeel(&skin);
         addAndMakeVisible(appearance);
+        addAndMakeVisible(deskButton);
+        desk.command = [this](int i) { action(i); };
+        deskButton.onClick = [this] { desk.setVisible(true); desk.sync(); };
         addChildComponent(picker);
         appearance.onClick = [this] { picker.open(); };
         addAndMakeVisible(wave);
@@ -301,6 +307,8 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
                 showDuration();
                 storeUI();
             };
+        addAndMakeVisible(desk);
+        desk.sync();
         buttons[11]->addMouseListener(this, false);
         if (p.workspace)
             p.workspace->attach(*this);
@@ -316,6 +324,7 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
         setLookAndFeel(nullptr);
     }
     void timerCallback() override {
+        if (desk.isVisible()) desk.sync();
         if (version != p.restoredVersion)
             recall();
         auto s = p.model.sample;
@@ -573,6 +582,8 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
     }
     static constexpr int starts[] = {0, 5, 10, 15, 19, 24, 28, 33};
     void resized() override {
+        desk.setBounds(getLocalBounds());
+        deskButton.setBounds(360,24,121,32);
         appearance.setBounds(203, 24, 151, 32);
         picker.setBounds(getLocalBounds());
         if (p.workspace && p.workspace->host.getComponent() == this)
@@ -688,7 +699,7 @@ struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
             g.drawRoundedRectangle(33.f, float(y), 25.f, 11.f, 2.f, 2.f);
         }
         label(g, {63, 16, 134, 48}, "DS BOY", paper, 32);
-        label(g, {375, 20, getWidth() - 720, 40}, p.loadingMessage(), p.theme.current().secondary, 15);
+        label(g, {486, 20, getWidth() - 831, 40}, p.loadingMessage(), p.theme.current().secondary, 15);
         label(g, {getWidth() - 340, 20, 180, 40},
               String(p.hasHostTempo ? "DAW BPM   " : "FALLBACK   ") + String(p.tempo.load(), 1), paper, 17);
         for (int c = 0; c < 2; c++) {

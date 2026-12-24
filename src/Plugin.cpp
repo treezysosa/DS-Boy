@@ -55,9 +55,12 @@ struct Processor : AudioProcessor, private Timer {
     CriticalSection lock;
     std::function<void()> pending;
     ValueTree restored;
-    explicit Processor(File appearance = ThemeManager::preferences())
-        : AudioProcessor(BusesProperties().withOutput("Stereo", AudioChannelSet::stereo(), true)),
-          theme(appearance) {
+    const bool mixer;
+    explicit Processor(File appearance = ThemeManager::preferences(), bool effect = !JucePlugin_IsSynth)
+        : AudioProcessor(effect ? BusesProperties().withInput("Input", AudioChannelSet::stereo(), true)
+                                                    .withOutput("Stereo", AudioChannelSet::stereo(), true)
+                                : BusesProperties().withOutput("Stereo", AudioChannelSet::stereo(), true)),
+          theme(appearance), mixer(effect) {
         for (int i = 0; i < N; i++)
             raw[i] = params.getRawParameterValue(controls[i].id);
         publish();
@@ -125,6 +128,7 @@ struct Processor : AudioProcessor, private Timer {
         t.setProperty("bank", model.bank, nullptr);
     }
     void timerCallback() override {
+        finishRecording();
         if (progress >= 0 && loadProgress)
             progress = loadProgress->load();
         std::function<void()> f;
@@ -183,6 +187,7 @@ struct Processor : AudioProcessor, private Timer {
         pending = {};
     }
     void clear() {
+        past.clear(); future.clear();
         cancelLoad();
         playing = false;
         labTime = 0;
@@ -264,6 +269,7 @@ struct Processor : AudioProcessor, private Timer {
                          audition = -1;
                          variations = {};
                          model = {};
+                         past.clear(); future.clear();
                          model.sample = sample;
                          estimate = sample->detected;
                          regional = false;
@@ -369,6 +375,7 @@ struct Processor : AudioProcessor, private Timer {
     const Sample *audioSource = nullptr;
     std::atomic<bool> clipped[2]{};
     int clipFrames[2]{};
+#include "AudioEdits.h"
     bool prepared = false;
     void prepareToPlay(double sr, int) override {
         prepared = false;
@@ -382,6 +389,7 @@ struct Processor : AudioProcessor, private Timer {
         previewFrame = -1;
         previewing = false;
         engine.prepare(sr, values());
+        deviceRate = sr;
         prepared = true;
     }
     void releaseResources() override { prepared = false; }
@@ -405,8 +413,8 @@ struct Processor : AudioProcessor, private Timer {
     }
     void processBlock(AudioBuffer<float> &audio, MidiBuffer &midi) override {
         ScopedNoDenormals guard;
-        audio.clear();
         if (!prepared || audio.getNumChannels() < 2) {
+            audio.clear();
             midi.clear();
             return;
         }
@@ -435,6 +443,7 @@ struct Processor : AudioProcessor, private Timer {
                     validBpm = true;
                 }
             }
+        if (mixer) captureInput(audio, hostPlaying.load());
         hasHostTempo = validBpm;
         tempo = float(bpm);
         if (audioSource != p->sample.get()) {
@@ -455,7 +464,17 @@ struct Processor : AudioProcessor, private Timer {
             auto r = fifo.read(fifo.getNumReady());
             r.forEach([&](int i) {
                 auto e = queue[i];
+                if (e.key == -3 && p->sample) {
+                    previewStart = jlimit(0,p->sample->size()-1,e.slice);
+                    previewEnd = jlimit(previewStart+1,p->sample->size(),e.source);
+                    rangeLoop = e.velocity > 0;
+                    previewFrame = previewStart;
+                    return;
+                }
                 if (e.key == -2) {
+                    previewStart = 0;
+                    previewEnd = p->sample ? p->sample->size() : 0;
+                    rangeLoop = false;
                     previewFrame = p->sample && previewFrame < 0 ? 0 : -1;
                     return;
                 }
@@ -503,15 +522,15 @@ struct Processor : AudioProcessor, private Timer {
             if (previewFrame >= 0 && audioSource) {
                 int index = int(previewFrame);
                 float gain = engine.p[28] * engine.p[31] *
-                             float(jmin(1., jmin(previewFrame + 1, audioSource->size() - previewFrame) /
+                             float(jmin(1., jmin(previewFrame - previewStart + 1, previewEnd - previewFrame) /
                                                 (.003 * audioSource->rate)));
                 for (int c = 0; c < 2; c++) {
                     float a = audioSource->at(c, index);
                     x[c] += gain * (a + float(previewFrame - index) * (audioSource->at(c, index + 1) - a));
                 }
                 previewFrame += audioSource->rate / engine.sr;
-                if (previewFrame >= audioSource->size())
-                    previewFrame = -1;
+                if (previewFrame >= previewEnd)
+                    previewFrame = rangeLoop ? previewStart + fmod(previewFrame-previewEnd, previewEnd-previewStart) : -1;
             }
             float y = 0;
             if (piano >= 0) {
@@ -567,7 +586,7 @@ struct Processor : AudioProcessor, private Timer {
                 }
             }
             for (int c = 0; c < 2; c++) {
-                const float sum = x[c] + y;
+                const float sum = x[c] + y + (mixer ? audio.getSample(c,i) : 0.f);
                 const float value = std::isfinite(sum) ? sum : 0.f;
                 audio.setSample(c, i, value);
                 peaks[c] = jmax(peaks[c], std::abs(value));
@@ -599,7 +618,7 @@ struct Processor : AudioProcessor, private Timer {
         reading = nullptr;
     }
     bool isBusesLayoutSupported(const BusesLayout &l) const override {
-        return l.outputBuses.size() == 1 && l.getMainOutputChannelSet() == AudioChannelSet::stereo();
+        return (!mixer || (l.inputBuses.size() == 1 && l.getMainInputChannelSet() == AudioChannelSet::stereo())) && l.outputBuses.size() == 1 && l.getMainOutputChannelSet() == AudioChannelSet::stereo();
     }
     void getStateInformation(MemoryBlock &b) override {
         ValueTree tree;
@@ -640,7 +659,7 @@ struct Processor : AudioProcessor, private Timer {
         return false;
     }
     void setStateInformation(const void *data, int size) override { queueState(data, size); }
-    const String getName() const override { return "DS BOY"; }
+    const String getName() const override { return mixer ? "DS BOY FX" : "DS BOY"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }

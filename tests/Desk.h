@@ -1,0 +1,33 @@
+int checkDesk(File directory) {
+    TemporaryFile prefs(".xml");
+    Processor fx(prefs.getFile(), true);
+    fx.prepareToPlay(48000, 512);
+    AudioBuffer<float> buf(2, 512);
+    MidiBuffer midi;
+    fx.arm(1, false, 1);
+    buf.clear();
+    fx.processBlock(buf, midi);
+    VERIFY(fx.recording.frames == 0);
+    buf.setSample(0, 100, .6f);
+    fx.processBlock(buf, midi);
+    VERIFY(fx.recording.frames == 412 && buf.getSample(0, 100) == .6f);
+    fx.armed = false;
+    fx.recording.audio.reset();
+    fx.load(directory.getChildFile("tone.wav"));
+    VERIFY(finishLoad(fx) && fx.model.sample);
+    auto original = fx.model.sample;
+    fx.send({-3, 1, 100, 200});
+    buf.clear();
+    fx.processBlock(buf, midi);
+    VERIFY(fx.previewFrame >= 100 && fx.previewFrame < 200);
+    fx.editAudio(Processor::reverseRange, 0, 512, {});
+    VERIFY(finishLoad(fx) && fx.model.sample != original);
+    auto edited = fx.model.sample;
+    VERIFY(std::abs(edited->at(0, 43) - original->at(0, 468)) < .0001f);
+    fx.historyStep(true);
+    VERIFY(fx.model.sample == original);
+    fx.historyStep(false);
+    VERIFY(fx.model.sample == edited);
+    edited->file.deleteFile();
+    return 0;
+}
