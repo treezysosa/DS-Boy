@@ -206,3 +206,5 @@ A user reported an error adding the instrument. The exact cause remains unknown.
 ## 0.1.2 / Compact sampler
 
 The user confirmed 0.1.1 opens in FL Studio. Reduce the default from 1260 × 850 to 945 × 638 and the minimum to 756 × 510. Keep host DPI handling separate, scale the original panel and test button hit positions at three sizes. Keep floating Note Lab independent.
+
+[Build 64a363d](https://github.com/treezysosa/DS-Boy/actions/runs/51487986129) passed Windows CTest, pluginval and installer checks after making the test editor visible and correcting half-pixel rounding. Verified the 945 × 638 capture and archive checksum. Check the new size and resize handle in FL Studio on the user's display.

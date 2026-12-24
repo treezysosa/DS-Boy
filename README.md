@@ -2,7 +2,7 @@
 
 A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1.2 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
 
-[Windows builds](https://github.com/treezysosa/DS-Boy/actions/workflows/windows.yml)
+[Download 0.1.2 for Windows x64](https://github.com/treezysosa/DS-Boy/actions/runs/51487986129/artifacts/17728905228) · [Build and tests](https://github.com/treezysosa/DS-Boy/actions/runs/51487986129)
 
 [Ten color skins](docs/SKINS.md) · [Window guide](docs/WINDOWS.md) · [Note Lab](docs/NOTE_LAB.md) · [WAV export](docs/EXPORT.md) · [MIDI and presets](docs/PROJECTS.md) · [Playback and variations](docs/PLAYBACK.md) · [Sound design](docs/SOUND_DESIGN.md) · [Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
 
