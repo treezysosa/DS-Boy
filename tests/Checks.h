@@ -50,7 +50,17 @@ int testInstrument() {
     Processor proc(appearance.getFile());
     proc.prepareToPlay(48000, 512);
     auto editor = std::unique_ptr<AudioProcessorEditor>(proc.createEditor());
-    editor->setSize(1080, 720);
+    VERIFY(editor->getWidth() == 945 && editor->getHeight() == 638);
+    auto &panel = static_cast<SamplerFrame &>(*editor).panel;
+    for (auto size : {Point<int>(756, 510), Point<int>(945, 638), Point<int>(1260, 850)}) {
+        editor->setSize(size.x, size.y);
+        VERIFY(panel.getWidth() == 1260 && panel.getHeight() == 850);
+        for (auto *button : panel.buttons) {
+            auto point = editor->getLocalPoint(button, button->getLocalBounds().getCentre());
+            VERIFY(editor->getComponentAt(point) == button);
+        }
+    }
+    editor->setSize(945, 638);
     auto image = editor->createComponentSnapshot(editor->getLocalBounds());
     VERIFY(image.isValid());
     auto &project = proc.model;
@@ -80,7 +90,8 @@ int testInstrument() {
     proc.estimate = s->detected;
     proc.status = proc.tempoMessage();
     s->file = directory.getChildFile("Pulse.wav");
-    VERIFY(checkInterface(static_cast<Editor &>(*editor), proc) == 0);
+    VERIFY(checkInterface(panel, proc) == 0);
+    editor->resized();
     // Exercise a live slice and a held effect before taking the smaller snapshot.
     AudioBuffer<float> preview(2, 2048);
     MidiBuffer keys;
@@ -88,7 +99,7 @@ int testInstrument() {
     keys.addEvent(MidiMessage::noteOn(1, 60, 1.f), 0);
     proc.processBlock(preview, keys);
     VERIFY(proc.fx == 2 && proc.keys == 1 && proc.head > 0);
-    editor->setSize(1080, 720);
+    editor->setSize(945, 638);
     VERIFY(capture(*editor, "Compact"));
     proc.set(33, 1);
     keys.addEvent(MidiMessage::allSoundOff(1), 0);
@@ -106,9 +117,9 @@ int testInstrument() {
     VERIFY(capture(*editor, "Sampler"));
     Lab lab(proc);
     VERIFY(capture(lab, "NoteLab"));
-    VERIFY(checkSkins(proc, static_cast<Editor &>(*editor), lab) == 0);
+    VERIFY(checkSkins(proc, panel, lab) == 0);
     proc.prepareToPlay(48000, 512);
-    auto &hostEditor = static_cast<Editor &>(*editor);
+    auto &hostEditor = panel;
     hostEditor.showLab(true);
     VERIFY(capture(*proc.workspace, "Docked"));
     proc.workspace->close();

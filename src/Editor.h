@@ -1,4 +1,4 @@
-struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Timer {
+struct Editor : Component, Surface, FileDragAndDropTarget, private Timer {
     Skin skin{p.theme, *this};
     SkinButton appearance{p.theme};
     SkinPicker picker{p.theme};
@@ -136,6 +136,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         tree.setProperty("width", getWidth(), nullptr);
         tree.setProperty("height", getHeight(), nullptr);
     }
+    std::function<void()> restoreFrame;
     void recall() {
         version = p.restoredVersion;
         auto tree = p.params.state;
@@ -164,6 +165,10 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         minimum = jlimit(.001, 1., double(tree.getProperty("min", .04)));
         maximum = jlimit(0., 8., double(tree.getProperty("max", 0)));
         threshold = float(tree.getProperty("threshold", .08));
+        if (restoreFrame) {
+            restoreFrame();
+            return;
+        }
         setSize(jlimit(1080, 2120, int(tree.getProperty("width", 1260))),
                 jlimit(720, 1400, int(tree.getProperty("height", 850))));
     }
@@ -190,7 +195,7 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
     TextButton listen{"PREVIEW"}, cancelExport{"CANCEL WAV"};
 #include "Presets.h"
 #include "TempoControls.h"
-    Editor(Processor &proc) : AudioProcessorEditor(proc), Surface(proc), wave(proc) {
+    Editor(Processor &proc) : Surface(proc), wave(proc) {
         setLookAndFeel(&skin);
         addAndMakeVisible(appearance);
         addChildComponent(picker);
@@ -290,8 +295,6 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
         division.setSelectedId(2);
         addAndMakeVisible(mode);
         addAndMakeVisible(division);
-        setResizable(true, true);
-        setResizeLimits(1080, 720, 2120, 1400);
         recall();
         mode.onChange = division.onChange = bars.onValueChange = slices.onValueChange =
             milliseconds.onValueChange = [this] {
@@ -786,4 +789,30 @@ struct Editor : AudioProcessorEditor, Surface, FileDragAndDropTarget, private Ti
             }
     }
 };
-AudioProcessorEditor *Processor::createEditor() { return new Editor(*this); }
+// Transform only the content. Windows and the host retain ownership of editor DPI.
+struct SamplerFrame final : AudioProcessorEditor {
+    Editor panel;
+    explicit SamplerFrame(Processor &proc) : AudioProcessorEditor(proc), panel(proc) {
+        addAndMakeVisible(panel);
+        panel.restoreFrame = [this] { restoreSize(); };
+        restoreSize();
+        setResizable(true, true);
+        setResizeLimits(756, 510, 2120, 1400);
+    }
+    void restoreSize() {
+        auto tree = panel.p.params.state;
+        setSize(jlimit(756, 2120, int(tree.getProperty("frameWidth", 945))),
+                jlimit(510, 1400, int(tree.getProperty("frameHeight", 638))));
+    }
+    void resized() override {
+        if (getWidth() <= 0 || getHeight() <= 0)
+            return;
+        const float scale = jmin(1.f, getWidth() / 1260.f, getHeight() / 850.f);
+        panel.setTransform(AffineTransform::scale(scale));
+        panel.setSize(roundToInt(getWidth() / scale), roundToInt(getHeight() / scale));
+        auto tree = panel.p.params.state;
+        tree.setProperty("frameWidth", getWidth(), nullptr);
+        tree.setProperty("frameHeight", getHeight(), nullptr);
+    }
+};
+AudioProcessorEditor *Processor::createEditor() { return new SamplerFrame(*this); }

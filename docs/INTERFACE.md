@@ -33,6 +33,8 @@ White keys show slice number and MIDI number. A muted key with a dash has no ass
 
 FULL changes to chromatic playback. Both white and black keys display pitches, and MIDI 60 appears as C5. Turn FULL off to restore slices and effects. STOP releases voices and clears active effects.
 
-The sampler window resizes from 1080 × 720 to 2120 × 1400 logical units. Note Lab has separate resize handles. If Windows scaling leaves too little space, use a larger display area or the host's supported editor scaling options. The automated screenshot checks do not reproduce a physical monitor change or a DAW's window management.
+The sampler window resizes from 756 × 510 to 2120 × 1400 logical units. Note Lab has separate resize handles. If Windows scaling leaves too little space, use a larger display area or the host's supported editor scaling options. The automated screenshot checks do not reproduce a physical monitor change or a DAW's window management.
 
 See the [window guide](WINDOWS.md) for floating, docking, separate monitors and host restrictions.
+
+In 0.1.2 the sampler opens at 945 × 638. Drag its lower-right corner to resize. The controls, performance keyboard and docked Note Lab scale together. The floating window keeps its own dimensions. Older projects open at the compact default until you save a new window size.

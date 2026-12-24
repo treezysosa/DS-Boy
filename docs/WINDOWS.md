@@ -26,7 +26,7 @@ Replacing a sample updates both views and clears the previous source's note sele
 
 ## Scaling and recovery
 
-The sampler supports 1080 × 720 through 2120 × 1400 logical units. Floating Note Lab supports 850 × 500 through 2200 × 1500. JUCE uses logical coordinates for each display's work area. The plugin tries to keep the native title bar accessible and brings back a window whose saved display is gone. Use the centre command if a desktop change leaves a window difficult to reach. If floating windows are restricted, use the dock command.
+The sampler supports 756 × 510 through 2120 × 1400 logical units. Floating Note Lab supports 850 × 500 through 2200 × 1500. JUCE uses logical coordinates for each display's work area. The plugin tries to keep the native title bar accessible and brings back a window whose saved display is gone. Use the centre command if a desktop change leaves a window difficult to reach. If floating windows are restricted, use the dock command.
 
 ## Manual Windows and FL Studio checks
 

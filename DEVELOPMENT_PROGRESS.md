@@ -202,3 +202,7 @@ Status is engineering preview. Next verify FL Studio on physical Windows machine
 A user reported an error adding the instrument. The exact cause remains unknown. Remove the external MSVC runtime dependency and test processing before preparation, with invalid sample rate or undersized output, and after release. Keep VST3 IDs unchanged. Verify the installed module with pluginval and check binary imports.
 
 [Build 8bf8a39](https://github.com/treezysosa/DS-Boy/actions/runs/51477136814) passed Windows CTest, installation and pluginval level 5 including cold and warm loads and opening the editor while processing. Inspected both packaged binaries and confirmed no MSVCP140 or VCRUNTIME140 imports. ZIP SHA-256 33fb51652f03cf898af85fc357bc12a8a0a895fcb0c39a2c005f8e7602cdf125. FL Studio Channel Rack loading still needs confirmation on the affected PC.
+
+## 0.1.2 / Compact sampler
+
+The user confirmed 0.1.1 opens in FL Studio. Reduce the default from 1260 × 850 to 945 × 638 and the minimum to 756 × 510. Keep host DPI handling separate, scale the original panel and test button hit positions at three sizes. Keep floating Note Lab independent.
