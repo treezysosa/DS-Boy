@@ -2,7 +2,7 @@
 
 A Windows x64 sampler and wave editor for FL Studio. Version 0.2.1 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
 
-[Wave editor](docs/WAVE_EDITOR.md) · [Windows builds](https://github.com/treezysosa/DS-Boy/actions/workflows/windows.yml)
+[Download DS BOY 0.2.1 for Windows x64](https://github.com/treezysosa/DS-Boy/actions/runs/51493526087/artifacts/17730514585) · [Wave editor](docs/WAVE_EDITOR.md) · [Windows tests](https://github.com/treezysosa/DS-Boy/actions/runs/51493526087)
 
 [Ten color skins](docs/SKINS.md) · [WAV export](docs/EXPORT.md) · [MIDI and presets](docs/PROJECTS.md) · [Playback and variations](docs/PLAYBACK.md) · [Sound design](docs/SOUND_DESIGN.md) · [Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
 

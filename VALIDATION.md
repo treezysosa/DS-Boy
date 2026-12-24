@@ -145,3 +145,7 @@ Pending manual verification on Windows 10 and 11 includes normal-user launch, de
 [Windows run](https://github.com/treezysosa/DS-Boy/actions/runs/51491695752) passed CTest, pluginval strictness 5 on DS BOY and DS BOY FX, and the installer workflow. Verified the ZIP SHA-256 `edf3c6782a26a43c09a691a5a6e6be9b6fabe9197d839078dca1f8f4c5151c79`. tests/Desk.h checks stereo pass-through, silence before triggering, recorded sample count and amplitude, range looping, reverse, undo, redo, saving a 200-frame selection and a cut/paste round trip. Both module logs are in the package.
 
 Manual testing still needed for FL Studio Mixer routing and transport, APPEND, long recordings, key interception, real audio devices and older project recall. The previous instrument was user-confirmed in FL Studio. The new effect has only been validated in automation.
+
+## 0.2.1 / Sampler only
+
+[Windows x64 run](https://github.com/treezysosa/DS-Boy/actions/runs/51493526087) passed CTest, instrument validation and installer checks. The runner staged the previous FX bundle layout with test files and verified removal. The archive contains one VST3, standalone and installer. SHA-256 `09f4f8592b274c6e06c1701245b8025de75aa5882385ec181b8b479f3629a2c9`. FL Studio project migration remains untested.

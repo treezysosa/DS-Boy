@@ -218,3 +218,5 @@ The 0.1.2 instrument has no input bus. Keep its identity, add a separate stereo 
 ## 0.2.1 / Sampler-only release
 
 Remove the secondary workspace, pitch analysis, note audition and export, and the separate Mixer recorder. Retain legacy note state for project compatibility, keep the instrument ID and replace the sampler shortcut with WAVE. Test upgrade cleanup with a simulated previous FX bundle and preserve user content.
+
+[Build 4c54117](https://github.com/treezysosa/DS-Boy/actions/runs/51493526087) passed CTest, pluginval level 5, simulated legacy bundle cleanup and installer tests. Verified the ZIP and reviewed both toolbars. Upgrade removes the old Mixer module from the standard install path. Export important MIDI or Mixer work in the old version before upgrading. FL Studio host confirmation remains open.
