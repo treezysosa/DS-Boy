@@ -809,7 +809,7 @@ struct SamplerFrame final : AudioProcessorEditor {
             return;
         const float scale = jmin(1.f, getWidth() / 1260.f, getHeight() / 850.f);
         panel.setTransform(AffineTransform::scale(scale));
-        panel.setSize(roundToInt(getWidth() / scale), roundToInt(getHeight() / scale));
+        panel.setSize(int(getWidth() / scale + .001f), int(getHeight() / scale + .001f));
         auto tree = panel.p.params.state;
         tree.setProperty("frameWidth", getWidth(), nullptr);
         tree.setProperty("frameHeight", getHeight(), nullptr);
