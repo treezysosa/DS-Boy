@@ -6,6 +6,39 @@ struct WaveDesk final : Component, Surface {
     int cursor = 0, anchor = 0, recordMode = 1, duration = 30;
     bool looping = false, append = false, scrolling = false;
     Rect track;
+    std::vector<float> livePeaks;
+    int peakFrames = 0;
+    void paintRecording(Graphics &g, Rect area) {
+        auto &s = *p.recording.audio;
+        const int frames = p.recording.frames.load();
+        if (peakFrames > frames || int(livePeaks.size()) != area.getWidth()) {
+            peakFrames = 0;
+            livePeaks.assign(area.getWidth(), 0.f);
+        }
+        // Read only the immutable prefix published by the audio thread.
+        int stride = (s.size() + area.getWidth() - 1) / area.getWidth();
+        while (peakFrames < frames) {
+            int col = peakFrames / stride;
+            int count = jmin(frames - peakFrames, stride - peakFrames % stride);
+            float peak = 0;
+            for (int ch = 0; ch < 2; ++ch) {
+                auto *samples = s.data.getReadPointer(ch, peakFrames);
+                for (int i = 0; i < count; ++i)
+                    peak = jmax(peak, std::abs(samples[i]));
+            }
+            livePeaks[col] = jmax(livePeaks[col], peak);
+            peakFrames += count;
+        }
+        if (!frames) {
+            label(g, area, "ARMED   /   Waiting for input or transport", Colours::salmon, 24);
+            return;
+        }
+        g.setColour(Colours::salmon);
+        for (int i = 0; i <= jmin(area.getWidth() - 1, frames / stride); ++i) {
+            float h = jmin(1.f, livePeaks[i]) * area.getHeight() * .45f;
+            g.drawVerticalLine(area.getX() + i, area.getCentreY() - h, area.getCentreY() + h + 1);
+        }
+    }
     explicit WaveDesk(Processor &proc) : Surface(proc), view(proc) {
         setWantsKeyboardFocus(true);
         setOpaque(true);
@@ -21,6 +54,10 @@ struct WaveDesk final : Component, Surface {
             int i = tools.size();
             auto *button = tools.add(new TextButton(name));
             addAndMakeVisible(button);
+            if (i < 3 || i == 31) {
+                button->getProperties().set("transport", i + 1);
+                button->setTooltip(name);
+            }
             button->onClick = [this, i] { run(i); };
         }
     }
@@ -35,7 +72,7 @@ struct WaveDesk final : Component, Surface {
         auto ready = p.model.sample != nullptr && p.progress < 0 && !p.recording.audio;
         for (int i = 0; i < tools.size(); ++i) {
             bool enabled = ready;
-            if (i == 0 || i == 2 || i == 7 || i == 28)
+            if (i == 0 || i == 2 || ((i == 7 || i == 28) && !p.recording.audio))
                 enabled = true;
             if (i == 3 || i >= 31)
                 enabled = !p.recording.audio && p.progress < 0;
@@ -159,6 +196,7 @@ struct WaveDesk final : Component, Surface {
             p.cancelLoad();
             break;
         case 31:
+            livePeaks.clear();
             p.arm(recordMode, append, duration);
             break;
         case 32:
@@ -246,7 +284,9 @@ struct WaveDesk final : Component, Surface {
             g.setColour(Colours::black.withAlpha(i == 4 ? .35f : .11f));
             g.drawHorizontalLine(r.getY() + r.getHeight() * i / 8, float(r.getX()), float(r.getRight()));
         }
-        if (!s)
+        if (p.recording.audio)
+            paintRecording(g, r);
+        else if (!s)
             label(g, r.withTrimmedTop(r.getHeight() - 82), "Click to load a sample", muted, 27);
         else {
             Graphics::ScopedSaveState saved(g);

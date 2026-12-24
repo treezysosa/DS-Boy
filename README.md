@@ -1,8 +1,8 @@
 # DS BOY
 
-A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1.2 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
+A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.2.0 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
 
-[Download 0.1.2 for Windows x64](https://github.com/treezysosa/DS-Boy/actions/runs/51487986129/artifacts/17728905228) · [Build and tests](https://github.com/treezysosa/DS-Boy/actions/runs/51487986129)
+[Wave editor and Mixer recording guide](docs/WAVE_EDITOR.md) · [Windows builds](https://github.com/treezysosa/DS-Boy/actions/workflows/windows.yml)
 
 [Ten color skins](docs/SKINS.md) · [Window guide](docs/WINDOWS.md) · [Note Lab](docs/NOTE_LAB.md) · [WAV export](docs/EXPORT.md) · [MIDI and presets](docs/PROJECTS.md) · [Playback and variations](docs/PLAYBACK.md) · [Sound design](docs/SOUND_DESIGN.md) · [Performance guide](docs/PERFORMANCE.md) · [Tempo guide](docs/TEMPO.md) · [Chopping guide](docs/CHOPPING.md) · [Sample guide](docs/SAMPLES.md) · [Interface guide](docs/INTERFACE.md) · [Compact playback](docs/Compact.png) · [Chromatic mode](docs/Large.png)
 
@@ -23,6 +23,8 @@ Open [Windows Actions](https://github.com/treezysosa/DS-Boy/actions/workflows/wi
 * The standalone app uses JUCE's audio and MIDI device settings. The Windows target is x64 on Intel or AMD, Windows 10 or 11.
 
 ## First loop
+
+Choose **SAMPLER** in the top-right of the wave editor to access the original controls.
 
 1. Press **LOAD** or drop a mono or stereo WAV, AIFF, FLAC, Ogg Vorbis or MP3. Decoding and analysis run in the background. The limit is 60 million frames. Keep the original file available.
 2. Check the estimate against the sample. **SAMPLE BPM** is the working grid tempo. **TAP** sets it by ear. Alt-drag a range and press **FIND BPM** to analyze just that passage. **BPM OPTIONS** offers numeric half, normal and double tempos, first-beat alignment and fitting to a bar count. Reanalysis keeps the existing grid until you accept a correction. See the [tempo guide](docs/TEMPO.md).

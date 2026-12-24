@@ -61,6 +61,29 @@ struct Skin : LookAndFeel_V4, private ChangeListener {
         setColour(Slider::thumbColourId, theme.current().primary);
     }
     void drawButtonText(Graphics &g, TextButton &button, bool hover, bool down) override {
+        int transport = int(button.getProperties().getWithDefault("transport", 0));
+        if (transport) {
+            auto mid = button.getLocalBounds().toFloat().getCentre();
+            float x = mid.x, y = mid.y;
+            g.setColour(button.getToggleState() ? ink : paper.withAlpha(button.isEnabled() ? 1.f : .42f));
+            if (transport == 2) {
+                Path triangle;
+                triangle.addTriangle(x - 7, y - 11, x + 10, y, x - 7, y + 11);
+                g.fillPath(triangle);
+            } else if (transport == 3) {
+                g.fillRoundedRectangle(x - 8, y - 8, 16, 16, 2);
+            } else if (transport == 32) {
+                g.setColour(button.getToggleState() ? ink : Colours::salmon);
+                g.fillEllipse(x - 9, y - 9, 18, 18);
+            } else {
+                Path loop;
+                loop.startNewSubPath(x, y);
+                loop.cubicTo(x + 22, y - 29, x + 22, y + 29, x, y);
+                loop.cubicTo(x - 22, y - 29, x - 22, y + 29, x, y);
+                g.strokePath(loop, PathStrokeType(2.5f));
+            }
+            return;
+        }
         auto text = button.getButtonText();
         if (text != "+" && text != "-") {
             LookAndFeel_V4::drawButtonText(g, button, hover, down);

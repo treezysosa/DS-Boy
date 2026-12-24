@@ -35,6 +35,8 @@ int previewStart = 0, previewEnd = 0;
 
 void arm(int mode, bool append, int seconds) {
     double rate = deviceRate.load();
+    if (!mixer)
+        return;
     if (recording.audio || progress >= 0 || rate < 8000 || rate > 384000)
         return;
     if (append && model.sample && model.sample->rate != rate) {

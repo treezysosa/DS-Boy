@@ -20,7 +20,7 @@ jobs:
           if (!(Test-Path "$plugin\Contents\x86_64-win\DS BOY.vst3") -or !(Test-Path $app)) {throw 'Missing installed files'}
           Copy-Item $plugin Output -Recurse
           Copy-Item "$env:CommonProgramFiles\VST3\DS BOY FX.vst3" Output -Recurse
-          Copy-Item WaveEditor.png Output
+          Copy-Item WaveEditor.png,Recorder.png Output
           Copy-Item Skins Output -Recurse
           Copy-Item Skins.png,SkinPicker.png Output
           Copy-Item $app,Sampler.png,Compact.png,Large.png,NoteLab.png,Docked.png,README.md,VALIDATION.md Output

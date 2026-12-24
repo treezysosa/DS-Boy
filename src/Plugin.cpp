@@ -249,6 +249,7 @@ struct Processor : AudioProcessor, private Timer {
                     true);
     }
     void load(File file, ValueTree state = {}) {
+        if (recording.audio) { status = "Stop recording before loading audio"; return; }
         startJob("Loading", file.getFileName(),
                  [=](ThreadPoolJob &job, std::atomic<int> &count, int token) -> Completion {
                      String error;

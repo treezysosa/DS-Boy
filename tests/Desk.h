@@ -11,8 +11,19 @@ int checkDesk(File directory) {
     buf.setSample(0, 100, .6f);
     fx.processBlock(buf, midi);
     VERIFY(fx.recording.frames == 412 && buf.getSample(0, 100) == .6f);
+    for (int i = 0; i < 20; ++i)
+        fx.processBlock(buf, midi);
+    {
+        SamplerFrame frame(fx);
+        auto shot = frame.createComponentSnapshot(frame.getLocalBounds());
+        FileOutputStream stream(File::getCurrentWorkingDirectory().getChildFile("Recorder.png"));
+        VERIFY(PNGImageFormat().writeImageToStream(shot, stream));
+    }
     fx.armed = false;
-    fx.recording.audio.reset();
+    fx.timerCallback();
+    VERIFY(finishLoad(fx) && fx.model.sample && fx.model.sample->size() == 10652);
+    VERIFY(std::abs(fx.model.sample->at(0, 0) - .6f) < .0001f);
+    fx.model.sample->file.deleteFile();
     fx.load(directory.getChildFile("tone.wav"));
     VERIFY(finishLoad(fx) && fx.model.sample);
     auto original = fx.model.sample;
