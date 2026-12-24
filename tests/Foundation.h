@@ -11,6 +11,21 @@ int testFoundation(const File &fixtures) {
     auto sample = loadSample(tone, job, 0, 0, progress, generation, 1);
     VERIFY(sample && sample->spectrum.isValid() && sample->bpm == 0);
     Processor instrument, other;
+    AudioBuffer<float> probe(2, 64), mono(1, 64);
+    MidiBuffer events;
+    auto silentProbe = [&](AudioBuffer<float> &buffer) {
+        buffer.setSample(0, 0, 1.f);
+        events.addEvent(MidiMessage::noteOn(1, 60, 1.f), 0);
+        instrument.processBlock(buffer, events);
+        return buffer.getMagnitude(0, 64) == 0 && events.isEmpty();
+    };
+    VERIFY(silentProbe(probe));
+    instrument.prepareToPlay(0, 0);
+    VERIFY(silentProbe(probe));
+    instrument.prepareToPlay(48000, 64);
+    VERIFY(silentProbe(mono));
+    instrument.releaseResources();
+    VERIFY(silentProbe(probe));
     instrument.model.sample = sample;
     instrument.model.cuts = {0, sample->size()};
     instrument.publish();

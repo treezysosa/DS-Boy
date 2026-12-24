@@ -1,6 +1,6 @@
 # DS BOY
 
-A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
+A Windows x64 sampler and MIDI sketchpad for FL Studio. Version 0.1.1 is an engineering preview. The VST3 instrument and standalone app share the same JUCE processor.
 
 [Download Phase 14 for Windows x64](https://github.com/treezysosa/DS-Boy/actions/runs/51357907539/artifacts/17673781184) · [Build and tests](https://github.com/treezysosa/DS-Boy/actions/runs/51357907539)
 
@@ -16,7 +16,7 @@ Click the skin name next to DS BOY to preview ten color palettes across both win
 
 Open [Windows Actions](https://github.com/treezysosa/DS-Boy/actions/workflows/windows.yml), select the latest successful tested build, and download **DS-Boy-x64** under Artifacts. GitHub may require sign-in. Extract the ZIP before launching anything.
 
-* Install the [Microsoft Visual C++ x64 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) if needed. The plugin and standalone use the dynamic MSVC runtime.
+* Version 0.1.1 links the Visual C++ runtime into both binaries.
 * Run **DS-Boy-Setup.exe** to install the standalone application and the VST3 bundle. The installer is unsigned. Check the source and provenance before running binaries.
 * To install manually, copy the entire **DS BOY.vst3** folder into `C:\Program Files\Common Files\VST3`. Keep the Contents folder intact.
 * In FL Studio, choose **Options → Manage plugins → Find installed plugins**. Add DS BOY to the Channel Rack as an instrument. Start with low monitor gain.

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(DSBoy VERSION 0.1.0 LANGUAGES C CXX)
+project(DSBoy VERSION 0.1.1 LANGUAGES C CXX)
 if(NOT WIN32 OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC"
    OR MSVC_VERSION LESS 1930 OR NOT CMAKE_VS_PLATFORM_NAME STREQUAL "x64"
    OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8
@@ -7,6 +7,7 @@ if(NOT WIN32 OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC"
     message(FATAL_ERROR "DS BOY requires Visual Studio 2022 or newer with MSVC, Windows 10+ SDK and -A x64")
 endif()
 
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 include(FetchContent)
 FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
     GIT_TAG 8.0.6 GIT_SHALLOW TRUE)

@@ -196,3 +196,7 @@ Baseline c1a7f1c installs both formats unconditionally and tests registration. P
 Build f005964 passed both Windows CTest targets, installed VST3 pluginval level 5, 18 dual-instance playback configurations and full and selective install/uninstall checks. See [test results](VALIDATION.md) and [setup guide](docs/INSTALL.md). The DSP loop now respects the configured voice limit, shares pitch conversion across voices and skips unused filter modulation. Standalone fallback tempo has an independent selector. ASIO configuration requires a local SDK.
 
 Status is engineering preview. Next verify FL Studio on physical Windows machines, test WASAPI, MIDI and optional ASIO, profile long sessions, check other hosts and complete licensing and code signing review. Those checks remain open.
+
+## 0.1.1 / FL Studio loading investigation
+
+A user reported an error adding the instrument. The exact cause remains unknown. Remove the external MSVC runtime dependency and test processing before preparation, with invalid sample rate or undersized output, and after release. Keep VST3 IDs unchanged. Verify the installed module with pluginval and check binary imports.

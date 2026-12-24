@@ -369,7 +369,11 @@ struct Processor : AudioProcessor, private Timer {
     const Sample *audioSource = nullptr;
     std::atomic<bool> clipped[2]{};
     int clipFrames[2]{};
+    bool prepared = false;
     void prepareToPlay(double sr, int) override {
+        prepared = false;
+        if (!std::isfinite(sr) || sr < 1000 || sr > 768000)
+            return;
         for (int c = 0; c < 2; ++c) {
             clipped[c] = false;
             meter[c] = 0;
@@ -378,8 +382,9 @@ struct Processor : AudioProcessor, private Timer {
         previewFrame = -1;
         previewing = false;
         engine.prepare(sr, values());
+        prepared = true;
     }
-    void releaseResources() override {}
+    void releaseResources() override { prepared = false; }
     uint64 last = 0, serial = 0;
     std::array<const Note *, 32> sounding{};
     std::array<double, 32> ages{};
@@ -401,6 +406,10 @@ struct Processor : AudioProcessor, private Timer {
     void processBlock(AudioBuffer<float> &audio, MidiBuffer &midi) override {
         ScopedNoDenormals guard;
         audio.clear();
+        if (!prepared || audio.getNumChannels() < 2) {
+            midi.clear();
+            return;
+        }
         Project *p;
         do {
             p = current.load();
@@ -590,7 +599,7 @@ struct Processor : AudioProcessor, private Timer {
         reading = nullptr;
     }
     bool isBusesLayoutSupported(const BusesLayout &l) const override {
-        return l.getMainOutputChannelSet() == AudioChannelSet::stereo();
+        return l.outputBuses.size() == 1 && l.getMainOutputChannelSet() == AudioChannelSet::stereo();
     }
     void getStateInformation(MemoryBlock &b) override {
         ValueTree tree;

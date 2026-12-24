@@ -17,7 +17,7 @@ Open the JUCE standalone Options → Audio/MIDI Settings. Select a Windows audio
 
 * For silence, check the active output pair, MIDI routing, slice bank, sample path and master level. If the driver is busy, close exclusive audio clients.
 * For clicks, increase the device buffer, reduce voice count and retest one instance with CLEAN off.
-* For missing runtime DLLs, install the Microsoft Visual C++ 2015–2022 x64 Redistributable. For scan failures, check that the complete VST3 bundle is present and remove stale manual copies after backing them up.
+* If upgrading from 0.1.0, close FL Studio, run the new installer and rescan plugins with errors. For scan failures, check that the complete VST3 bundle is present and remove stale manual copies after backing them up.
 * For lost samples, restore the original file or use the relink workflow in PROJECTS.md. Keep a separate backup of Documents\DS BOY.
 
 ## Removal

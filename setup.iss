@@ -1,6 +1,6 @@
 [Setup]
 AppName=DS BOY
-AppVersion=0.1.0
+AppVersion=0.1.1
 AppPublisher=Treezy
 DefaultDirName={autopf}\DS BOY
 ArchitecturesAllowed=x64os
