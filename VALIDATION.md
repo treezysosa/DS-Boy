@@ -139,3 +139,9 @@ Two processors played staggered looped notes using the synthetic pulse sample. E
 Silent full, VST3-only and standalone-only installation and removal passed. The workflow checked the manual, desktop shortcut selection, preservation of a preset marker and a WAV checksum. For reproduction see README.md and .github/workflows/windows.yml.
 
 Pending manual verification on Windows 10 and 11 includes normal-user launch, device changes, mixed-DPI screens, long sessions, high polyphony and project recall. Run [the FL Studio checklist](docs/INSTALL.md) first, then repeat the instrument workflow in Ableton Live, Studio One, Cubase, REAPER and Bitwig Studio. No DAW or hardware compatibility is certified. The optional ASIO configuration was not built. Review licensing and signing before distribution.
+
+## 0.2.0 wave editor / b7c0fbf
+
+[Windows run](https://github.com/treezysosa/DS-Boy/actions/runs/51491695752) passed CTest, pluginval strictness 5 on DS BOY and DS BOY FX, and the installer workflow. Verified the ZIP SHA-256 `edf3c6782a26a43c09a691a5a6e6be9b6fabe9197d839078dca1f8f4c5151c79`. tests/Desk.h checks stereo pass-through, silence before triggering, recorded sample count and amplitude, range looping, reverse, undo, redo, saving a 200-frame selection and a cut/paste round trip. Both module logs are in the package.
+
+Manual testing still needed for FL Studio Mixer routing and transport, APPEND, long recordings, key interception, real audio devices and older project recall. The previous instrument was user-confirmed in FL Studio. The new effect has only been validated in automation.
